@@ -1,0 +1,9 @@
+/target
+/.venv
+**/__pycache__
+*.pyc
+.pytest_cache
+viz-viewer/node_modules
+viz-viewer/dist
+*.so
+*.pyd

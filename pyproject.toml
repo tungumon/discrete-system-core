@@ -1,0 +1,25 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "discrete-event-core"
+version = "0.1.0"
+description = "Agent-friendly, composition-only discrete-event simulation framework with a Rust core and opinionated Python SDK"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[project.scripts]
+des = "des_framework.cli:main"
+
+[tool.maturin]
+manifest-path = "crates/des-py/Cargo.toml"
+python-source = "python"
+module-name = "des_framework._native"
+features = ["extension-module"]
+bindings = "pyo3"
+include = ["skills/**/*", "docs/schema/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+pythonpath = ["python"]
