@@ -62,6 +62,8 @@ pub enum DiagnosticCode {
     ZeroTimeCycle,
     /// Dynamic runtime command cannot be applied safely without violating invariants.
     UnsafeDynamicMutation,
+    /// PERT `TaskGraphSpec` precedence edges contain a cycle.
+    TaskGraphCycle,
 }
 
 impl DiagnosticCode {
@@ -88,6 +90,7 @@ impl DiagnosticCode {
             DiagnosticCode::NegativeDuration,
             DiagnosticCode::InvalidCalendarTimestamp,
             DiagnosticCode::UnbalancedSeizeRelease,
+            DiagnosticCode::TaskGraphCycle,
             DiagnosticCode::StaticDeadlock,
             DiagnosticCode::ZeroTimeCycle,
             DiagnosticCode::UnsafeDynamicMutation,
@@ -117,6 +120,7 @@ impl DiagnosticCode {
             DiagnosticCode::NegativeDuration => "DES-E208",
             DiagnosticCode::InvalidCalendarTimestamp => "DES-E209",
             DiagnosticCode::UnbalancedSeizeRelease => "DES-W210",
+            DiagnosticCode::TaskGraphCycle => "DES-E211",
             DiagnosticCode::StaticDeadlock => "DES-E301",
             DiagnosticCode::ZeroTimeCycle => "DES-E302",
             DiagnosticCode::UnsafeDynamicMutation => "DES-E303",
@@ -156,6 +160,7 @@ impl DiagnosticCode {
             DiagnosticCode::NegativeDuration => "Constant duration expression evaluates below zero.",
             DiagnosticCode::InvalidCalendarTimestamp => "Calendar anchor or blackout date is invalid.",
             DiagnosticCode::UnbalancedSeizeRelease => "Seize block has no reachable Release for the same pool.",
+            DiagnosticCode::TaskGraphCycle => "PERT task graph precedence edges contain a cycle.",
             DiagnosticCode::StaticDeadlock => "Seize requests more units than the pool capacity.",
             DiagnosticCode::ZeroTimeCycle => "Feedback cycle contains no time-advancing block.",
             DiagnosticCode::UnsafeDynamicMutation => "Runtime command violates topology or liveness invariants.",
@@ -185,6 +190,7 @@ impl DiagnosticCode {
             DiagnosticCode::NegativeDuration => "Ensure duration literals and constants are non-negative integer ticks.",
             DiagnosticCode::InvalidCalendarTimestamp => "Use RFC 3339 UTC timestamps (e.g. `2026-01-05T08:00:00Z`) and `YYYY-MM-DD` blackout dates.",
             DiagnosticCode::UnbalancedSeizeRelease => "Add a reachable `Release` block for the same pool on every normal exit path.",
+            DiagnosticCode::TaskGraphCycle => "Break the precedence cycle so `TaskGraphSpec.precedences` forms a DAG.",
             DiagnosticCode::StaticDeadlock => "Increase the `ResourcePool` capacity or reduce `Seize.units`.",
             DiagnosticCode::ZeroTimeCycle => "Insert a `Processor` (or positive delay) inside the feedback cycle.",
             DiagnosticCode::UnsafeDynamicMutation => "Modify the command so port types match and no zero-time cycle is created.",

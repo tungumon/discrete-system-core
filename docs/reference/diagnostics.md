@@ -39,6 +39,7 @@ Validation collects **all** diagnostics together rather than stopping at the fir
 | `DES-E208` | `NegativeDuration` | Error | Constant duration expression evaluates below zero. | Ensure duration literals and constants are non-negative integer ticks. |
 | `DES-E209` | `InvalidCalendarTimestamp` | Error | Calendar anchor or blackout date is invalid. | Use RFC 3339 UTC timestamps (e.g. `2026-01-05T08:00:00Z`) and `YYYY-MM-DD` blackout dates. |
 | `DES-W210` | `UnbalancedSeizeRelease` | Warning | Seize block has no reachable Release for the same pool. | Add a reachable `Release` block for the same pool on every normal exit path. |
+| `DES-E211` | `TaskGraphCycle` | Error | PERT task graph precedence edges contain a cycle. | Break the precedence cycle so `TaskGraphSpec.precedences` forms a DAG. |
 
 ## Stage 3 — Liveness & Dynamic Mutation Rules
 

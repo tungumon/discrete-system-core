@@ -419,6 +419,9 @@ fn validate_blocks_and_edges(
                     ));
                 }
             }
+            BlockKind::TaktLine(spec) => {
+                validate_takt_line(env, &bpath, block, spec, report);
+            }
             BlockKind::Sink | BlockKind::Composite { .. } => {}
         }
 
@@ -885,3 +888,244 @@ fn check_seize_release_balance(
         }
     }
 }
+
+fn validate_takt_line(
+    env: &ScopeEnv<'_>,
+    bpath: &str,
+    block: &BlockSpec,
+    spec: &des_ir::TaktLineSpec,
+    report: &mut ValidationReport,
+) {
+    if spec.takt_time == 0 {
+        report.push(Diagnostic::new(
+            DiagnosticCode::InvalidQuantity,
+            format!("{bpath}.takt_time"),
+            "TaktLine takt_time must be at least 1 tick",
+        ));
+    }
+    if spec.stations.is_empty() {
+        report.push(Diagnostic::new(
+            DiagnosticCode::InvalidQuantity,
+            format!("{bpath}.stations"),
+            "TaktLine must define at least one station",
+        ));
+    }
+
+    let mut station_ids: BTreeSet<&str> = BTreeSet::new();
+    for stn in &spec.stations {
+        if !station_ids.insert(stn.id.as_str()) {
+            report.push(Diagnostic::new(
+                DiagnosticCode::DuplicateId,
+                format!("{bpath}.stations.{}", stn.id),
+                format!("Duplicate TaktLine station ID '{}'", stn.id),
+            ));
+        }
+        if let Some(dur) = &stn.duration {
+            check_duration_expr(env, &format!("{bpath}.stations.{}.duration", stn.id), dur, report);
+        }
+        if let Some(sched) = &stn.schedule {
+            if !env.schedules.contains(sched.as_str()) {
+                report.push(Diagnostic::new(
+                    DiagnosticCode::UnknownSchedule,
+                    format!("{bpath}.stations.{}.schedule", stn.id),
+                    format!("TaktLine station '{}' references unknown schedule '{sched}'", stn.id),
+                ));
+            }
+        }
+        for f in &stn.failures {
+            validate_failure(
+                env,
+                &format!("{bpath}.stations.{}.failure.{}", stn.id, f.id),
+                f,
+                report,
+            );
+        }
+    }
+
+    if let Some(eol) = &spec.eol_rework {
+        if eol.capacity == 0 {
+            report.push(Diagnostic::new(
+                DiagnosticCode::InvalidQuantity,
+                format!("{bpath}.eol_rework.capacity"),
+                "EndOfLineReworkSpec capacity must be at least 1",
+            ));
+        }
+        if let Some(sched) = &eol.schedule {
+            if !env.schedules.contains(sched.as_str()) {
+                report.push(Diagnostic::new(
+                    DiagnosticCode::UnknownSchedule,
+                    format!("{bpath}.eol_rework.schedule"),
+                    format!("EndOfLineReworkBay references unknown schedule '{sched}'"),
+                ));
+            }
+        }
+    }
+
+    let Some(tg) = &spec.task_graph else {
+        return;
+    };
+
+    let mut task_ids: BTreeSet<&str> = BTreeSet::new();
+    let mut needs_exception_port = false;
+
+    for task in &tg.tasks {
+        if !task_ids.insert(task.id.as_str()) {
+            report.push(Diagnostic::new(
+                DiagnosticCode::DuplicateId,
+                format!("{bpath}.task_graph.tasks.{}", task.id),
+                format!("Duplicate task ID '{}' in TaktLine task graph", task.id),
+            ));
+        }
+        if !station_ids.contains(task.assigned_station.as_str()) {
+            report.push(Diagnostic::new(
+                DiagnosticCode::UnknownBlock,
+                format!("{bpath}.task_graph.tasks.{}.assigned_station", task.id),
+                format!(
+                    "Task '{}' references unknown assigned station '{}'",
+                    task.id, task.assigned_station
+                ),
+            ));
+        }
+        for elig in &task.eligible_stations {
+            if !station_ids.contains(elig.as_str()) {
+                report.push(Diagnostic::new(
+                    DiagnosticCode::UnknownBlock,
+                    format!("{bpath}.task_graph.tasks.{}.eligible_stations", task.id),
+                    format!(
+                        "Task '{}' references unknown eligible station '{elig}'",
+                        task.id
+                    ),
+                ));
+            }
+        }
+        check_duration_expr(
+            env,
+            &format!("{bpath}.task_graph.tasks.{}.duration", task.id),
+            &task.duration,
+            report,
+        );
+        if !task.can_do_at_eol {
+            needs_exception_port = true;
+        }
+    }
+
+    let mut adj: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut in_deg: BTreeMap<&str, usize> = task_ids.iter().map(|t| (*t, 0)).collect();
+
+    for (idx, edge) in tg.precedences.iter().enumerate() {
+        let epath = format!("{bpath}.task_graph.precedences[{idx}]");
+        let pre_ok = task_ids.contains(edge.prerequisite.as_str());
+        let dep_ok = task_ids.contains(edge.dependent.as_str());
+        if !pre_ok {
+            report.push(Diagnostic::new(
+                DiagnosticCode::UnknownBlock,
+                format!("{epath}.prerequisite"),
+                format!("Precedence edge references unknown task '{}'", edge.prerequisite),
+            ));
+        }
+        if !dep_ok {
+            report.push(Diagnostic::new(
+                DiagnosticCode::UnknownBlock,
+                format!("{epath}.dependent"),
+                format!("Precedence edge references unknown task '{}'", edge.dependent),
+            ));
+        }
+        if pre_ok && dep_ok {
+            adj.entry(edge.prerequisite.as_str())
+                .or_default()
+                .push(edge.dependent.as_str());
+            if let Some(d) = in_deg.get_mut(edge.dependent.as_str()) {
+                *d += 1;
+            }
+        }
+        if let Some(pol) = &edge.on_violation {
+            if check_violation_policy(env, &format!("{epath}.on_violation"), pol, report) {
+                needs_exception_port = true;
+            }
+        }
+    }
+
+    for (idx, lock) in tg.access_locks.iter().enumerate() {
+        let lpath = format!("{bpath}.task_graph.access_locks[{idx}]");
+        if !task_ids.contains(lock.closing_task.as_str()) {
+            report.push(Diagnostic::new(
+                DiagnosticCode::UnknownBlock,
+                format!("{lpath}.closing_task"),
+                format!("Access lock references unknown closing_task '{}'", lock.closing_task),
+            ));
+        }
+        if !task_ids.contains(lock.target_task.as_str()) {
+            report.push(Diagnostic::new(
+                DiagnosticCode::UnknownBlock,
+                format!("{lpath}.target_task"),
+                format!("Access lock references unknown target_task '{}'", lock.target_task),
+            ));
+        }
+        if check_violation_policy(env, &format!("{lpath}.on_violation"), &lock.on_violation, report)
+        {
+            needs_exception_port = true;
+        }
+    }
+
+    // Kahn's topological sort to detect cycles in PERT precedence edges.
+    let mut q: VecDeque<&str> = in_deg
+        .iter()
+        .filter(|(_, d)| **d == 0)
+        .map(|(k, _)| *k)
+        .collect();
+    let mut visited = 0usize;
+    while let Some(u) = q.pop_front() {
+        visited += 1;
+        if let Some(nexts) = adj.get(u) {
+            for v in nexts {
+                if let Some(d) = in_deg.get_mut(*v) {
+                    *d = d.saturating_sub(1);
+                    if *d == 0 {
+                        q.push_back(*v);
+                    }
+                }
+            }
+        }
+    }
+    if visited < task_ids.len() {
+        let cyclic: Vec<&str> = in_deg
+            .iter()
+            .filter(|(_, d)| **d > 0)
+            .map(|(k, _)| *k)
+            .collect();
+        report.push(Diagnostic::new(
+            DiagnosticCode::TaskGraphCycle,
+            format!("{bpath}.task_graph.precedences"),
+            format!("PERT task graph contains a precedence cycle involving: {}", cyclic.join(", ")),
+        ));
+    }
+
+    let has_exception_port = block
+        .ports
+        .iter()
+        .any(|p| p.direction == des_ir::PortDirection::Output && p.is_exception);
+    if needs_exception_port && !has_exception_port {
+        report.push(Diagnostic::new(
+            DiagnosticCode::UnknownPort,
+            format!("{bpath}.ports"),
+            "TaktLine uses RouteToException or can_do_at_eol=false without declaring an exception output port",
+        ));
+    }
+}
+
+fn check_violation_policy(
+    env: &ScopeEnv<'_>,
+    path: &str,
+    policy: &des_ir::ViolationPolicy,
+    report: &mut ValidationReport,
+) -> bool {
+    match policy {
+        des_ir::ViolationPolicy::ForceStopAndFix => false,
+        des_ir::ViolationPolicy::TeardownPenalty { penalty } => {
+            check_duration_expr(env, &format!("{path}.penalty"), penalty, report);
+            false
+        }
+        des_ir::ViolationPolicy::RouteToException => true,
+    }
+}
+

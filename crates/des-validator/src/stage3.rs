@@ -82,7 +82,7 @@ fn check_zero_time_cycles(
 ) {
     let zero_time_nodes: BTreeSet<&str> = flat_blocks
         .iter()
-        .filter(|b| !matches!(b.spec.kind, BlockKind::Processor { .. }))
+        .filter(|b| !matches!(b.spec.kind, BlockKind::Processor { .. } | BlockKind::TaktLine(_)))
         .map(|b| b.path.as_str())
         .collect();
 
