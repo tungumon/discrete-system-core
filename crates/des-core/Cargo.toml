@@ -1,0 +1,19 @@
+[package]
+name = "des-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Encapsulated, zero-polling Rust discrete-event simulation kernel and observability engine"
+
+[dependencies]
+des-ir.workspace = true
+des-validator.workspace = true
+chrono.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
