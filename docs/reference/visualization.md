@@ -53,3 +53,15 @@ Users can either:
 - Dynamic edge fading/dashing when disconnected and emerald transfer markers for entity flow.
 - Timeline scrubber with play/pause, variable speed (`0.5×`–`10×`), jump-to-tick, and UTC calendar clock readout when `calendar_anchor` is set.
 - Synchronized full-run KPI sparklines and click-to-inspect block/composite/pool stats at the exact scrubber tick.
+
+## 5. Quick Static Architecture Diagram (Pre-Run Verification)
+
+During authoring, engineers can verify block layout, port wiring, composite blueprints, and `des-validator` diagnostics immediately — without running a simulation or starting a web server — by exporting a single offline HTML file. Every generated diagram includes an interactive **Block View | Process View** toggle:
+
+- **Block View** (`view="block"`, default): each block is shown once with all edges (including feedback/rework loops) routed between blocks.
+- **Process View / Value Stream Map** (`view="process"`): unrolls re-entrant or reused blocks into distinct step nodes (`×2`, etc.) laid out strictly left-to-right (`STEP 1`, `STEP 2`, …) with zero backward arrows (bounded by `max_revisits`, default `2`).
+
+Usage:
+- **Python SDK**: `m.export_diagram("arch.html", view="process")` (works on both valid and in-progress `Model` instances, as well as `CompiledModel`).
+- **CLI**: `des diagram model.ir.json -o arch.html --view process --max-revisits 2` or `des diagram my_sim.py:build_model -o arch.html` (pass `--no-validate` to skip diagnostics).
+
