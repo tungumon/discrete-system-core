@@ -1,0 +1,290 @@
+//! Local stdio JSON-RPC 2.0 MCP server exposing `des-ir`, `des-validator`, and `des-core` tools.
+
+#![deny(missing_docs)]
+
+use std::fs;
+use std::io::{self, BufRead, Write};
+use std::path::Path;
+use std::process::Command;
+
+use des_core::viz_recorder::VizConfig;
+use des_core::Simulation;
+use des_ir::{ModelIR, Tick};
+use des_validator::validate_model;
+use serde_json::{json, Value};
+
+/// Handles a single newline-delimited JSON-RPC 2.0 request and returns an optional response line.
+pub fn handle_json_rpc_line(line: &str) -> Option<String> {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let req: Value = match serde_json::from_str(trimmed) {
+        Ok(v) => v,
+        Err(e) => {
+            return Some(
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": Value::Null,
+                    "error": { "code": -32700, "message": format!("Parse error: {e}") }
+                })
+                .to_string(),
+            );
+        }
+    };
+
+    let id = req.get("id").cloned();
+    let method = req.get("method").and_then(Value::as_str).unwrap_or("");
+    let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
+
+    // Notifications carry no `id` and expect no reply.
+    let resp_id = id?;
+
+    let result = match method {
+        "initialize" => Ok(json!({
+            "protocolVersion": "2024-11-05",
+            "capabilities": { "tools": {} },
+            "serverInfo": {
+                "name": "des-mcp",
+                "version": env!("CARGO_PKG_VERSION")
+            }
+        })),
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({ "tools": tool_definitions() })),
+        "tools/call" => handle_tool_call(&params),
+        _ => Err((-32601, format!("Method not found: {method}"))),
+    };
+
+    let payload = match result {
+        Ok(val) => json!({ "jsonrpc": "2.0", "id": resp_id, "result": val }),
+        Err((code, message)) => {
+            json!({ "jsonrpc": "2.0", "id": resp_id, "error": { "code": code, "message": message } })
+        }
+    };
+    Some(payload.to_string())
+}
+
+/// Runs the blocking newline-delimited JSON-RPC 2.0 loop over `reader` and `writer`.
+pub fn serve_stdio<R: BufRead, W: Write>(reader: R, mut writer: W) -> io::Result<()> {
+    for line in reader.lines() {
+        let line = line?;
+        if let Some(reply) = handle_json_rpc_line(&line) {
+            writeln!(writer, "{reply}")?;
+            writer.flush()?;
+        }
+    }
+    Ok(())
+}
+
+fn tool_definitions() -> Value {
+    json!([
+        {
+            "name": "des_check_env",
+            "description": "Inspect local toolchains (rustc, cargo, python3, node, npm) required to build, run, and visualize simulations.",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        },
+        {
+            "name": "des_get_schema",
+            "description": "Return the canonical JSON Schema for ModelIR or VizBundle.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "kind": { "type": "string", "enum": ["model_ir", "viz_bundle"], "default": "model_ir" }
+                }
+            }
+        },
+        {
+            "name": "des_list_blocks",
+            "description": "List all 8 core flow primitives, CompositeBlueprint rules, and manufacturing domain blueprints.",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        },
+        {
+            "name": "des_validate_model",
+            "description": "Run the 3-stage Rust static validator against a ModelIR JSON document.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["model"],
+                "properties": { "model": { "type": "object" } }
+            }
+        },
+        {
+            "name": "des_run_simulation",
+            "description": "Validate, compile, and run a ModelIR natively in Rust, returning precalculated KPIs and optionally writing a VizBundle file.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["model", "stop_tick"],
+                "properties": {
+                    "model": { "type": "object" },
+                    "stop_tick": { "type": "integer", "minimum": 0 },
+                    "seed": { "type": "integer", "default": 0 },
+                    "viz_output_path": { "type": "string" },
+                    "keyframe_interval": { "type": "integer", "minimum": 1, "default": 100 },
+                    "start_tick": { "type": "integer", "minimum": 0 },
+                    "end_tick": { "type": "integer", "minimum": 0 },
+                    "module_prefix": { "type": "string" }
+                }
+            }
+        }
+    ])
+}
+
+fn text_content(text: String, is_error: bool) -> Value {
+    json!({
+        "content": [{ "type": "text", "text": text }],
+        "isError": is_error
+    })
+}
+
+fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or((-32602, "Missing tool name".to_string()))?;
+    let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+
+    match name {
+        "des_check_env" => {
+            let report = json!({
+                "rustc": probe_cmd("rustc", &["--version"]),
+                "cargo": probe_cmd("cargo", &["--version"]),
+                "python3": probe_cmd("python3", &["--version"]),
+                "node": probe_cmd("node", &["--version"]),
+                "npm": probe_cmd("npm", &["--version"])
+            });
+            Ok(text_content(serde_json::to_string_pretty(&report).unwrap(), false))
+        }
+        "des_get_schema" => {
+            let kind = args
+                .get("kind")
+                .and_then(Value::as_str)
+                .unwrap_or("model_ir");
+            let schema = match kind {
+                "model_ir" => des_ir::model_ir_json_schema(),
+                "viz_bundle" => des_ir::viz_bundle_json_schema(),
+                other => return Ok(text_content(format!("Unknown schema kind: {other}"), true)),
+            };
+            Ok(text_content(schema, false))
+        }
+        "des_list_blocks" => {
+            let catalog = json!({
+                "primitives": [
+                    { "kind": "source", "ports": ["out"], "time_advancing": true, "summary": "Generates entities from interarrival expression." },
+                    { "kind": "queue", "ports": ["in", "out"], "time_advancing": false, "summary": "Bounded or unbounded buffer with pluggable discipline." },
+                    { "kind": "processor", "ports": ["in", "out", "exception?"], "time_advancing": true, "summary": "Concurrency-bounded work block with schedule, failures, interrupt policy." },
+                    { "kind": "sink", "ports": ["in"], "time_advancing": false, "summary": "Terminal collector tracking lead-time breakdowns." },
+                    { "kind": "combiner", "ports": ["<recipe>", "out"], "time_advancing": false, "summary": "Zero-time container kitting or recipe transform assembly." },
+                    { "kind": "splitter", "ports": ["in", "out|<outputs>"], "time_advancing": false, "summary": "Zero-time lossless unpack or disassembly." },
+                    { "kind": "seize", "ports": ["in", "out"], "time_advancing": false, "summary": "Zero-time ResourcePool acquisition." },
+                    { "kind": "release", "ports": ["in", "out"], "time_advancing": false, "summary": "Zero-time ResourcePool release." },
+                    { "kind": "composite", "ports": ["<external_ports>"], "time_advancing": false, "summary": "Instantiates a reusable CompositeBlueprint." }
+                ],
+                "manufacturing_library": [
+                    { "name": "Workstation", "package": "des_manufacturing", "ports": ["in", "out", "exception?"] },
+                    { "name": "AssemblyStation", "package": "des_manufacturing", "ports": ["<recipe>", "out"] },
+                    { "name": "Buffer", "package": "des_manufacturing", "ports": ["in", "out"] },
+                    { "name": "QualityGate", "package": "des_manufacturing", "ports": ["in", "pass", "rework?"] },
+                    { "name": "ShiftWorkforce", "package": "des_manufacturing", "summary": "Pairs recurring shift/break/vacation Schedule with ResourcePool." }
+                ],
+                "path_separator": "/"
+            });
+            Ok(text_content(serde_json::to_string_pretty(&catalog).unwrap(), false))
+        }
+        "des_validate_model" => {
+            let model_val = args
+                .get("model")
+                .ok_or((-32602, "Missing required argument 'model'".to_string()))?;
+            let model: ModelIR = match serde_json::from_value(model_val.clone()) {
+                Ok(m) => m,
+                Err(e) => return Ok(text_content(format!("Invalid ModelIR JSON: {e}"), true)),
+            };
+            let report = validate_model(&model);
+            let out = json!({
+                "valid": report.is_valid(),
+                "error_count": report.error_count(),
+                "warning_count": report.warning_count(),
+                "diagnostics": report.diagnostics
+            });
+            Ok(text_content(serde_json::to_string_pretty(&out).unwrap(), false))
+        }
+        "des_run_simulation" => {
+            let model_val = args
+                .get("model")
+                .ok_or((-32602, "Missing required argument 'model'".to_string()))?;
+            let stop_tick = args
+                .get("stop_tick")
+                .and_then(Value::as_u64)
+                .ok_or((-32602, "Missing required argument 'stop_tick'".to_string()))?;
+            let seed = args.get("seed").and_then(Value::as_u64).unwrap_or(0);
+            let model: ModelIR = match serde_json::from_value(model_val.clone()) {
+                Ok(m) => m,
+                Err(e) => return Ok(text_content(format!("Invalid ModelIR JSON: {e}"), true)),
+            };
+            let mut sim = match Simulation::from_model(&model, seed) {
+                Ok(s) => s,
+                Err(report) => {
+                    return Ok(text_content(
+                        serde_json::to_string_pretty(&report).unwrap(),
+                        true,
+                    ));
+                }
+            };
+            let viz_output_path = args.get("viz_output_path").and_then(Value::as_str);
+            if viz_output_path.is_some() {
+                sim.enable_viz_recording(VizConfig {
+                    keyframe_interval: args
+                        .get("keyframe_interval")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(100)
+                        .max(1),
+                    start_tick: args.get("start_tick").and_then(Value::as_u64),
+                    end_tick: args.get("end_tick").and_then(Value::as_u64),
+                    module_prefix: args
+                        .get("module_prefix")
+                        .and_then(Value::as_str)
+                        .map(String::from),
+                });
+            }
+            sim.run_until(Tick(stop_tick));
+
+            let mut written_viz: Option<String> = None;
+            if let Some(path_str) = viz_output_path {
+                if let Some(bundle) = sim.export_viz_bundle() {
+                    let path = Path::new(path_str);
+                    if let Some(parent) = path.parent() {
+                        let _ = fs::create_dir_all(parent);
+                    }
+                    let encoded = serde_json::to_string_pretty(&bundle)
+                        .map_err(|e| (-32603, format!("Failed to serialize VizBundle: {e}")))?;
+                    fs::write(path, encoded)
+                        .map_err(|e| (-32603, format!("Failed to write VizBundle to {path_str}: {e}")))?;
+                    written_viz = Some(path_str.to_string());
+                }
+            }
+
+            let out = json!({
+                "end_tick": sim.now().0,
+                "kpis": sim.all_kpis(),
+                "rejected_commands": sim.rejected_commands(),
+                "viz_output_path": written_viz
+            });
+            Ok(text_content(serde_json::to_string_pretty(&out).unwrap(), false))
+        }
+        other => Err((-32601, format!("Unknown tool: {other}"))),
+    }
+}
+
+fn probe_cmd(bin: &str, args: &[&str]) -> Value {
+    match Command::new(bin).args(args).output() {
+        Ok(out) if out.status.success() => {
+            let ver = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            let ver = if ver.is_empty() {
+                String::from_utf8_lossy(&out.stderr).trim().to_string()
+            } else {
+                ver
+            };
+            json!({ "available": true, "version": ver })
+        }
+        Ok(_) => json!({ "available": false, "version": Value::Null }),
+        Err(_) => json!({ "available": false, "version": Value::Null }),
+    }
+}
