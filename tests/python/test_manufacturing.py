@@ -128,3 +128,57 @@ def test_quality_gate_and_dynamic_rerouting():
     assert sim.block_kpis("main/proc")["exits"] > 0
     assert sim.block_kpis("alt/proc")["exits"] > 0
     assert sim.polling_events_count() == 0
+
+
+def test_parallel_station_and_takt_line_python_wrappers():
+    from des_framework import Duration, Model, Sink, Source
+    from des_manufacturing import (
+        CarryoverPolicy,
+        EndOfLineReworkBay,
+        ParallelStation,
+        TaktLine,
+        TaskGraph,
+        ViolationPolicy,
+    )
+
+    # 1. ParallelStation (Pattern A)
+    cnc = ParallelStation("CncBank", lanes=3, duration=30, exception_port=True)
+    m_par = Model("py_parallel")
+    m_par.add(Source("src", entity_type="Part", interarrival=Duration(10), max_entities=6))
+    m_par.add(cnc.instantiate("cnc"))
+    m_par.add(Sink("sink"))
+    m_par.connect("src", "out", "cnc", "in")
+    m_par.connect("cnc", "out", "sink", "in")
+    sim_par = m_par.build().run(until=95, seed=1)
+    assert sim_par.sink_count("sink") == 6
+    assert sim_par.polling_events_count() == 0
+
+    # 2. TaktLine with PERT TaskGraph + TeardownPenalty + EndOfLineReworkBay
+    tg = (
+        TaskGraph()
+        .task("wiring", station="s1", duration=80)
+        .task("panel", station="s2", duration=30)
+        .blocks_access("panel", "wiring", on_violation=ViolationPolicy.teardown_penalty(25))
+    )
+    takt = TaktLine(
+        "FinalLine",
+        takt_time=60,
+        stations=["s1", "s2"],
+        mode="push_through",
+        carryover=CarryoverPolicy.END_OF_LINE_ONLY,
+        task_graph=tg,
+        eol_rework=EndOfLineReworkBay(capacity=2),
+    )
+    m_takt = Model("py_takt")
+    m_takt.add(Source("src", entity_type="Car", interarrival=Duration(60), max_entities=2))
+    m_takt.add(takt.instantiate("line"))
+    m_takt.add(Sink("sink"))
+    m_takt.connect("src", "out", "line", "in")
+    m_takt.connect("line", "out", "sink", "in")
+    sim_takt = m_takt.build().run(until=400, seed=1)
+    assert sim_takt.sink_count("sink") == 2
+    tk = sim_takt.all_kpis()["takt_lines"]["line/takt"]
+    assert tk["constraint_violations"] == 2
+    assert tk["eol_rework_ticks"] == 90
+    assert sim_takt.polling_events_count() == 0
+

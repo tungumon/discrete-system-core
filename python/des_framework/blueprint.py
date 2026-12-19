@@ -208,3 +208,19 @@ class CompositeBlueprint(metaclass=SealedMeta):
             "input_mappings": copy.deepcopy(self._input_mappings),
             "output_mappings": copy.deepcopy(self._output_mappings),
         }
+
+    @classmethod
+    def from_ir(cls, ir: dict[str, Any]) -> CompositeBlueprint:
+        """Hydrate a ``CompositeBlueprint`` from a canonical Rust ``des-ir`` dict."""
+        bp = cls(str(ir["name"]))
+        bp._global_imports = list(ir.get("global_imports", []))
+        bp._pool_imports = list(ir.get("pool_imports", []))
+        bp._variables = copy.deepcopy(ir.get("variables", []))
+        bp._pools = copy.deepcopy(ir.get("pools", []))
+        bp._schedules = copy.deepcopy(ir.get("schedules", []))
+        bp._blocks = copy.deepcopy(ir.get("blocks", []))
+        bp._edges = copy.deepcopy(ir.get("edges", []))
+        bp._external_ports = copy.deepcopy(ir.get("external_ports", []))
+        bp._input_mappings = copy.deepcopy(ir.get("input_mappings", []))
+        bp._output_mappings = copy.deepcopy(ir.get("output_mappings", []))
+        return bp

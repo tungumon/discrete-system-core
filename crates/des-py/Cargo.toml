@@ -17,7 +17,9 @@ extension-module = ["pyo3/extension-module"]
 des-ir.workspace = true
 des-validator.workspace = true
 des-core.workspace = true
+des-manufacturing.workspace = true
 pyo3.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 
 [lints]

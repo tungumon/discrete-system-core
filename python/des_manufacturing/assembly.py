@@ -1,10 +1,13 @@
-"""AssemblyStation blueprint composing a Combiner with an assembly Processor."""
+"""AssemblyStation blueprint backed by Rust `des-manufacturing`."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from des_framework import Combiner, CompositeBlueprint, Duration, FailureModel, InterruptPolicy, Processor
+from des_framework import CompositeBlueprint, FailureModel, InterruptPolicy
+from des_framework.blocks import _encode_failures
+
+from ._rust import _build_rust_blueprint, _duration_ir
 
 
 def AssemblyStation(
@@ -19,44 +22,22 @@ def AssemblyStation(
     failures: list[FailureModel] | None = None,
     interrupt_policy: str = InterruptPolicy.PAUSE_AND_RESUME,
 ) -> CompositeBlueprint:
-    """Create a reusable multi-input ``AssemblyStation`` via composition only.
+    """Create a reusable multi-input ``AssemblyStation`` via Rust ``des-manufacturing``."""
+    if mode == "container":
+        mode_ir: dict[str, Any] = {"mode": "container"}
+    else:
+        mode_ir = {"mode": "transform", "output_entity_type": output_entity_type or "Assembly"}
 
-    Exposes one input port per key in ``recipe`` and a single ``out`` port.
-    """
-    bp = CompositeBlueprint(name)
-    for fm in failures or []:
-        mp = fm.to_ir().get("maintenance_pool")
-        if mp:
-            bp.import_pool(mp)
-    proc_dur = Duration(duration) if isinstance(duration, int) and not isinstance(duration, bool) else duration
-
-    bp.add(
-        Combiner(
-            "comb",
-            mode=mode,
-            recipe=recipe,
-            output_entity_type=output_entity_type,
-        )
+    return _build_rust_blueprint(
+        {
+            "blueprint_kind": "assembly_station",
+            "name": name,
+            "recipe": {k: int(v) for k, v in recipe.items()},
+            "duration": _duration_ir(duration, f"AssemblyStation[{name!r}].duration"),
+            "mode": mode_ir,
+            "capacity": int(capacity),
+            "schedule": schedule,
+            "failures": _encode_failures(failures),
+            "interrupt_policy": interrupt_policy,
+        }
     )
-    bp.add(
-        Processor(
-            "proc",
-            duration=proc_dur,
-            capacity=capacity,
-            schedule=schedule,
-            failures=failures,
-            interrupt_policy=interrupt_policy,
-            entity_type=output_entity_type if mode == "transform" else None,
-        )
-    )
-    bp.connect("comb", "out", "proc", "in")
-
-    for port_name in recipe:
-        bp.expose_input(port_name, "comb", port_name)
-    bp.expose_output(
-        "out",
-        "proc",
-        "out",
-        entity_type=output_entity_type if mode == "transform" else None,
-    )
-    return bp

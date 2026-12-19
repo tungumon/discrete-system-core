@@ -1,19 +1,12 @@
-"""QualityGate blueprint routing entities probabilistically or by attribute to pass/rework."""
+"""QualityGate blueprint backed by Rust `des-manufacturing`."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from des_framework import (
-    CompositeBlueprint,
-    Duration,
-    Effect,
-    Processor,
-    Queue,
-    RoutingPolicy,
-    bernoulli,
-    entity,
-)
+from des_framework import CompositeBlueprint
+
+from ._rust import _build_rust_blueprint, _duration_ir
 
 
 def QualityGate(
@@ -25,32 +18,17 @@ def QualityGate(
     rework_capacity: int | None = None,
     entity_type: str | None = None,
 ) -> CompositeBlueprint:
-    """Create a reusable ``QualityGate`` blueprint exposing ``in``, ``pass``, and ``rework`` ports."""
-    bp = CompositeBlueprint(name)
-    dur = (
-        Duration(inspection_duration)
-        if isinstance(inspection_duration, int) and not isinstance(inspection_duration, bool)
-        else inspection_duration
+    """Create a reusable ``QualityGate`` blueprint via Rust ``des-manufacturing``."""
+    return _build_rust_blueprint(
+        {
+            "blueprint_kind": "quality_gate",
+            "name": name,
+            "defect_prob": float(defect_prob),
+            "inspection_duration": _duration_ir(
+                inspection_duration, f"QualityGate[{name!r}].inspection_duration"
+            ),
+            "pass_capacity": int(pass_capacity) if pass_capacity is not None else None,
+            "rework_capacity": int(rework_capacity) if rework_capacity is not None else None,
+            "entity_type": entity_type,
+        }
     )
-
-    routing = RoutingPolicy.conditional(
-        routes=[(entity.attr("is_defect") == True, 1)],  # noqa: E712
-        fallback=0,
-    )
-    bp.add(
-        Processor(
-            "insp",
-            duration=dur,
-            entity_type=entity_type,
-            routing=routing,
-            on_complete=[Effect.set_entity_attr("is_defect", bernoulli(float(defect_prob)))],
-        )
-    )
-    bp.add(Queue("pass_q", capacity=pass_capacity, entity_type=entity_type))
-    bp.add(Queue("rework_q", capacity=rework_capacity, entity_type=entity_type))
-    bp.connect("insp", "out", "pass_q", "in")
-    bp.connect("insp", "out", "rework_q", "in")
-    bp.expose_input("in", "insp", "in", entity_type=entity_type)
-    bp.expose_output("pass", "pass_q", "out", entity_type=entity_type)
-    bp.expose_output("rework", "rework_q", "out", entity_type=entity_type, required=False)
-    return bp

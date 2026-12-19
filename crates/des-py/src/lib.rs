@@ -195,12 +195,276 @@ impl PySimulation {
     }
 }
 
+#[derive(serde::Deserialize)]
+struct PyParallelLaneCfg {
+    duration: des_ir::Expr,
+    #[serde(default = "default_one_u32")]
+    capacity: u32,
+    #[serde(default)]
+    schedule: Option<String>,
+    #[serde(default)]
+    failures: Vec<des_ir::FailureModelSpec>,
+    #[serde(default)]
+    interrupt_policy: des_ir::InterruptPolicy,
+    #[serde(default)]
+    operator_pool: Option<String>,
+    #[serde(default = "default_one_u32")]
+    operator_units: u32,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "blueprint_kind", rename_all = "snake_case")]
+enum PyManufacturingConfig {
+    Workstation {
+        name: String,
+        duration: des_ir::Expr,
+        #[serde(default)]
+        queue_capacity: Option<u32>,
+        #[serde(default = "default_one_u32")]
+        processor_capacity: u32,
+        #[serde(default)]
+        discipline: des_ir::QueueDiscipline,
+        #[serde(default)]
+        schedule: Option<String>,
+        #[serde(default)]
+        failures: Vec<des_ir::FailureModelSpec>,
+        #[serde(default)]
+        interrupt_policy: des_ir::InterruptPolicy,
+        #[serde(default)]
+        operator_pool: Option<String>,
+        #[serde(default = "default_one_u32")]
+        operator_units: u32,
+        #[serde(default)]
+        exception_port: bool,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    Buffer {
+        name: String,
+        #[serde(default)]
+        capacity: Option<u32>,
+        #[serde(default)]
+        discipline: des_ir::QueueDiscipline,
+        #[serde(default)]
+        entity_type: Option<String>,
+        #[serde(default)]
+        in_guard: Option<des_ir::Expr>,
+        #[serde(default)]
+        out_guard: Option<des_ir::Expr>,
+        #[serde(default)]
+        routing: Option<des_ir::RoutingPolicy>,
+    },
+    AssemblyStation {
+        name: String,
+        recipe: std::collections::BTreeMap<String, u32>,
+        duration: des_ir::Expr,
+        mode: des_ir::CombinerMode,
+        #[serde(default = "default_one_u32")]
+        capacity: u32,
+        #[serde(default)]
+        schedule: Option<String>,
+        #[serde(default)]
+        failures: Vec<des_ir::FailureModelSpec>,
+        #[serde(default)]
+        interrupt_policy: des_ir::InterruptPolicy,
+    },
+    QualityGate {
+        name: String,
+        #[serde(default)]
+        defect_prob: f64,
+        inspection_duration: des_ir::Expr,
+        #[serde(default)]
+        pass_capacity: Option<u32>,
+        #[serde(default)]
+        rework_capacity: Option<u32>,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    ParallelStation {
+        name: String,
+        lanes: Vec<PyParallelLaneCfg>,
+        #[serde(default)]
+        queue_capacity: Option<u32>,
+        #[serde(default)]
+        discipline: des_ir::QueueDiscipline,
+        #[serde(default = "default_shortest_queue")]
+        routing: des_ir::RoutingPolicy,
+        #[serde(default)]
+        exception_port: bool,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    TaktLine {
+        name: String,
+        takt_time: u64,
+        mode: des_ir::TaktMode,
+        stations: Vec<des_ir::TaktStationSpec>,
+        #[serde(default)]
+        task_graph: Option<des_ir::TaskGraphSpec>,
+        #[serde(default)]
+        eol_rework: Option<des_ir::EndOfLineReworkSpec>,
+        #[serde(default)]
+        exception_port: bool,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+}
+
+fn default_one_u32() -> u32 {
+    1
+}
+
+fn default_shortest_queue() -> des_ir::RoutingPolicy {
+    des_ir::RoutingPolicy::ShortestQueue
+}
+
+/// Builds a canonical `des-manufacturing` [`des_ir::CompositeBlueprint`] from JSON config.
+#[pyfunction]
+pub fn build_manufacturing_blueprint_json(config_json: &str) -> PyResult<String> {
+    let cfg: PyManufacturingConfig = serde_json::from_str(config_json)
+        .map_err(|e| PyValueError::new_err(format!("invalid manufacturing blueprint config: {e}")))?;
+
+    let bp = match cfg {
+        PyManufacturingConfig::Workstation {
+            name,
+            duration,
+            queue_capacity,
+            processor_capacity,
+            discipline,
+            schedule,
+            failures,
+            interrupt_policy,
+            operator_pool,
+            operator_units,
+            exception_port,
+            entity_type,
+        } => des_manufacturing::WorkstationBuilder::new(name, duration)
+            .queue_capacity(queue_capacity)
+            .processor_capacity(processor_capacity)
+            .discipline(discipline)
+            .schedule(schedule)
+            .failures(failures)
+            .interrupt_policy(interrupt_policy)
+            .operator_pool(operator_pool, operator_units)
+            .exception_port(exception_port)
+            .entity_type(entity_type)
+            .build(),
+        PyManufacturingConfig::Buffer {
+            name,
+            capacity,
+            discipline,
+            entity_type,
+            in_guard,
+            out_guard,
+            routing,
+        } => des_manufacturing::BufferBuilder::new(name)
+            .capacity(capacity)
+            .discipline(discipline)
+            .entity_type(entity_type)
+            .in_guard(in_guard)
+            .out_guard(out_guard)
+            .routing(routing)
+            .build(),
+        PyManufacturingConfig::AssemblyStation {
+            name,
+            recipe,
+            duration,
+            mode,
+            capacity,
+            schedule,
+            failures,
+            interrupt_policy,
+        } => des_manufacturing::AssemblyStationBuilder::new(name, recipe, duration, mode)
+            .capacity(capacity)
+            .schedule(schedule)
+            .failures(failures)
+            .interrupt_policy(interrupt_policy)
+            .build(),
+        PyManufacturingConfig::QualityGate {
+            name,
+            defect_prob,
+            inspection_duration,
+            pass_capacity,
+            rework_capacity,
+            entity_type,
+        } => des_manufacturing::QualityGateBuilder::new(name, defect_prob)
+            .inspection_duration(inspection_duration)
+            .pass_capacity(pass_capacity)
+            .rework_capacity(rework_capacity)
+            .entity_type(entity_type)
+            .build(),
+        PyManufacturingConfig::ParallelStation {
+            name,
+            lanes,
+            queue_capacity,
+            discipline,
+            routing,
+            exception_port,
+            entity_type,
+        } => {
+            let mut b = des_manufacturing::ParallelStationBuilder::new(name)
+                .queue_capacity(queue_capacity)
+                .discipline(discipline)
+                .routing(routing)
+                .exception_port(exception_port)
+                .entity_type(entity_type);
+            for lane in lanes {
+                b = b.add_lane(des_manufacturing::ParallelLaneSpec {
+                    duration: lane.duration,
+                    capacity: lane.capacity,
+                    schedule: lane.schedule,
+                    failures: lane.failures,
+                    interrupt_policy: lane.interrupt_policy,
+                    operator_pool: lane.operator_pool,
+                    operator_units: lane.operator_units,
+                });
+            }
+            b.build()
+        }
+        PyManufacturingConfig::TaktLine {
+            name,
+            takt_time,
+            mode,
+            stations,
+            task_graph,
+            eol_rework,
+            exception_port,
+            entity_type,
+        } => {
+            let mut b = des_manufacturing::TaktLineBuilder::new(name, takt_time)
+                .exception_port(exception_port)
+                .entity_type(entity_type);
+            b = match mode {
+                des_ir::TaktMode::StopAndFix => b.stop_and_fix(),
+                des_ir::TaktMode::PushThrough { carryover } => b.push_through(carryover),
+            };
+            for stn in stations {
+                b = b.station(stn.id, stn.duration, stn.schedule, stn.failures);
+            }
+            if let Some(tg) = task_graph {
+                b = b.task_graph(tg);
+            }
+            if let Some(eol) = eol_rework {
+                b = b.eol_rework(
+                    des_manufacturing::EndOfLineReworkBay::new(eol.capacity)
+                        .schedule(eol.schedule),
+                );
+            }
+            b.build()
+        }
+    };
+
+    serde_json::to_string(&bp)
+        .map_err(|e| PyValueError::new_err(format!("failed to serialize blueprint: {e}")))
+}
+
 /// Python native extension module `des_framework._native`.
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(model_ir_schema_json, m)?)?;
     m.add_function(wrap_pyfunction!(viz_bundle_schema_json, m)?)?;
     m.add_function(wrap_pyfunction!(validate_ir_json, m)?)?;
+    m.add_function(wrap_pyfunction!(build_manufacturing_blueprint_json, m)?)?;
     m.add_class::<PySimulation>()?;
     Ok(())
 }

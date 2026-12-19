@@ -1,20 +1,13 @@
-"""Workstation blueprint composing an input queue, processor, and optional resource hold."""
+"""Workstation blueprint backed by canonical Rust `des-manufacturing`."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from des_framework import (
-    CompositeBlueprint,
-    Duration,
-    FailureModel,
-    InterruptPolicy,
-    Processor,
-    Queue,
-    QueueDiscipline,
-    Release,
-    Seize,
-)
+from des_framework import CompositeBlueprint, FailureModel, InterruptPolicy, QueueDiscipline
+from des_framework.blocks import _encode_failures
+
+from ._rust import _build_rust_blueprint, _duration_ir
 
 
 def Workstation(
@@ -32,54 +25,21 @@ def Workstation(
     exception_port: bool = False,
     entity_type: str | None = None,
 ) -> CompositeBlueprint:
-    """Create a reusable ``Workstation`` blueprint via composition only.
-
-    Internal primitive IDs are ``q`` (input buffer), ``proc`` (processor), and
-    optionally ``seize_op`` / ``release_op`` when ``operator_pool`` is provided.
-    """
-    bp = CompositeBlueprint(name)
-    for fm in failures or []:
-        mp = fm.to_ir().get("maintenance_pool")
-        if mp:
-            bp.import_pool(mp)
-    proc_dur = Duration(duration) if isinstance(duration, int) and not isinstance(duration, bool) else duration
-
-    bp.add(
-        Queue(
-            "q",
-            capacity=queue_capacity,
-            discipline=discipline,
-            entity_type=entity_type,
-        )
+    """Create a reusable ``Workstation`` blueprint via Rust ``des-manufacturing``."""
+    return _build_rust_blueprint(
+        {
+            "blueprint_kind": "workstation",
+            "name": name,
+            "duration": _duration_ir(duration, f"Workstation[{name!r}].duration"),
+            "queue_capacity": int(queue_capacity) if queue_capacity is not None else None,
+            "processor_capacity": int(processor_capacity),
+            "discipline": (discipline or QueueDiscipline.fifo()).to_ir(),
+            "schedule": schedule,
+            "failures": _encode_failures(failures),
+            "interrupt_policy": interrupt_policy,
+            "operator_pool": operator_pool,
+            "operator_units": int(operator_units),
+            "exception_port": bool(exception_port),
+            "entity_type": entity_type,
+        }
     )
-    bp.add(
-        Processor(
-            "proc",
-            duration=proc_dur,
-            capacity=processor_capacity,
-            schedule=schedule,
-            failures=failures,
-            interrupt_policy=interrupt_policy,
-            exception_port=exception_port,
-            entity_type=entity_type,
-        )
-    )
-
-    if operator_pool is not None:
-        bp.import_pool(operator_pool)
-        bp.add(Seize("seize_op", pool=operator_pool, units=operator_units, entity_type=entity_type))
-        bp.add(Release("release_op", pool=operator_pool, units=operator_units, entity_type=entity_type))
-        bp.connect("q", "out", "seize_op", "in")
-        bp.connect("seize_op", "out", "proc", "in")
-        bp.connect("proc", "out", "release_op", "in")
-        bp.expose_input("in", "q", "in", entity_type=entity_type)
-        bp.expose_output("out", "release_op", "out", entity_type=entity_type)
-    else:
-        bp.connect("q", "out", "proc", "in")
-        bp.expose_input("in", "q", "in", entity_type=entity_type)
-        bp.expose_output("out", "proc", "out", entity_type=entity_type)
-
-    if exception_port:
-        bp.expose_output("exception", "proc", "exception", entity_type=entity_type, required=False, is_exception=True)
-
-    return bp
