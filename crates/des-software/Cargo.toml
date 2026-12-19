@@ -1,0 +1,18 @@
+[package]
+name = "des-software"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Canonical composition-only Rust blueprints for distributed software, streaming, GPU clusters, and LLM inference serving"
+
+[lints]
+workspace = true
+
+[dependencies]
+des-ir = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+des-core = { workspace = true }
+des-validator = { workspace = true }

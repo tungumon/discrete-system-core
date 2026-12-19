@@ -112,8 +112,20 @@ dependencies = [
  "des-core",
  "des-ir",
  "des-manufacturing",
+ "des-software",
  "des-validator",
  "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "des-software"
+version = "0.1.0"
+dependencies = [
+ "des-core",
+ "des-ir",
+ "des-validator",
  "serde",
  "serde_json",
 ]

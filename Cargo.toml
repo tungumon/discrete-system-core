@@ -5,6 +5,7 @@ members = [
     "crates/des-validator",
     "crates/des-core",
     "crates/des-manufacturing",
+    "crates/des-software",
     "crates/des-verify",
     "crates/des-py",
     "crates/des-mcp",
@@ -27,6 +28,7 @@ des-ir = { path = "crates/des-ir" }
 des-validator = { path = "crates/des-validator" }
 des-core = { path = "crates/des-core" }
 des-manufacturing = { path = "crates/des-manufacturing" }
+des-software = { path = "crates/des-software" }
 des-verify = { path = "crates/des-verify" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
