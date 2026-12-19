@@ -29,6 +29,7 @@ struct EdgeEntry {
     from: PortId,
     to: PortId,
     active: bool,
+    contract: Option<des_ir::BoundaryContract>,
 }
 
 /// Private dense graph owning all ports and dynamic directed edges.
@@ -77,7 +78,12 @@ impl PortGraph {
             return EdgeId(idx as u32);
         }
         let id = EdgeId(self.edges.len() as u32);
-        self.edges.push(EdgeEntry { from, to, active });
+        self.edges.push(EdgeEntry {
+            from,
+            to,
+            active,
+            contract: None,
+        });
         if let Some(p) = self.ports.get_mut(from.0 as usize) {
             p.outgoing.push(id);
         }
@@ -85,6 +91,31 @@ impl PortGraph {
             p.incoming.push(id);
         }
         id
+    }
+
+    pub(crate) fn set_boundary_contract(
+        &mut self,
+        edge: EdgeId,
+        contract: &des_ir::BoundaryContract,
+    ) {
+        if let Some(entry) = self.edges.get_mut(edge.0 as usize) {
+            entry.contract = Some(contract.clone());
+        }
+    }
+
+    pub(crate) fn boundary_contract(
+        &self,
+        from: PortId,
+        to: PortId,
+    ) -> Option<&des_ir::BoundaryContract> {
+        self.ports
+            .get(from.0 as usize)?
+            .outgoing
+            .iter()
+            .find_map(|id| {
+                let edge = self.edges.get(id.0 as usize)?;
+                (edge.to == to).then_some(edge.contract.as_ref()).flatten()
+            })
     }
 
     /// Deactivates an active edge between `from` and `to`.

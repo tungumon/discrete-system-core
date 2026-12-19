@@ -25,12 +25,15 @@ fn composite_block(id: &str, bp: &CompositeBlueprint) -> BlockSpec {
         enabled: true,
         layout: None,
         description: None,
+        domain: None,
+        reality_binding: None,
         code_ref: None,
     }
 }
 
 fn edge(fb: &str, fp: &str, tb: &str, tp: &str) -> EdgeSpec {
     EdgeSpec {
+        boundary_contract: None,
         from_block: fb.to_string(),
         from_port: fp.to_string(),
         to_block: tb.to_string(),
@@ -91,6 +94,8 @@ fn core_web_stack_service_lb_cache_ratelimiter_circuitbreaker_and_db() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("rl", &rl),
@@ -108,6 +113,8 @@ fn core_web_stack_service_lb_cache_ratelimiter_circuitbreaker_and_db() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -121,6 +128,8 @@ fn core_web_stack_service_lb_cache_ratelimiter_circuitbreaker_and_db() {
             edge("db", "out", "rdb", "in"),
             edge("rdb", "out", "sink", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -173,6 +182,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("gw", &gw),
@@ -196,6 +207,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -218,6 +231,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("broker", &broker),
@@ -229,6 +244,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -239,6 +256,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -252,6 +271,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
             edge("broker", "out", "ok_sink", "in"),
             edge("broker", "dlq", "dlq_sink", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -303,6 +324,8 @@ fn stream_processor_micro_batches_and_preserves_attributes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("stream", &sp),
@@ -314,6 +337,8 @@ fn stream_processor_micro_batches_and_preserves_attributes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -321,6 +346,8 @@ fn stream_processor_micro_batches_and_preserves_attributes() {
             edge("src", "out", "stream", "in"),
             edge("stream", "out", "sink", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -394,6 +421,8 @@ fn gpu_cluster_and_two_phase_llm_inference_engine_with_ttft_decode_and_timeout()
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("llm", &llm),
@@ -406,6 +435,8 @@ fn gpu_cluster_and_two_phase_llm_inference_engine_with_ttft_decode_and_timeout()
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -416,6 +447,8 @@ fn gpu_cluster_and_two_phase_llm_inference_engine_with_ttft_decode_and_timeout()
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -425,6 +458,8 @@ fn gpu_cluster_and_two_phase_llm_inference_engine_with_ttft_decode_and_timeout()
             edge("llm", "timeout", "timeout_sink", "in"),
             edge("gpu", "out", "ok_sink", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 

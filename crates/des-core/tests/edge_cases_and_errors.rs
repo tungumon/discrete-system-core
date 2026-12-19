@@ -184,6 +184,8 @@ fn sim_clock_rejects_invalid_anchor_without_panic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -194,16 +196,21 @@ fn sim_clock_rejects_invalid_anchor_without_panic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
+            boundary_contract: None,
             from_block: "s".into(),
             from_port: "out".into(),
             to_block: "k".into(),
             to_port: "in".into(),
             active: true,
         }],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
     match Simulation::from_model(&model, 1) {
@@ -249,6 +256,8 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -263,6 +272,8 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -293,6 +304,8 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -309,6 +322,8 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -319,16 +334,55 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
-            EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "q".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "q".into(), from_port: "out".into(), to_block: "p1".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "q".into(), from_port: "out".into(), to_block: "p2".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "p1".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "p2".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "src".into(),
+                from_port: "out".into(),
+                to_block: "q".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "q".into(),
+                from_port: "out".into(),
+                to_block: "p1".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "q".into(),
+                from_port: "out".into(),
+                to_block: "p2".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "p1".into(),
+                from_port: "out".into(),
+                to_block: "sink".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "p2".into(),
+                from_port: "out".into(),
+                to_block: "sink".into(),
+                to_port: "in".into(),
+                active: true,
+            },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -367,6 +421,7 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
     });
     // Invalid dynamic connect (unknown block) must be rejected cleanly without panicking.
     sim.enqueue_command(RuntimeCommand::Connect(EdgeSpec {
+        boundary_contract: None,
         from_block: "nope".into(),
         from_port: "out".into(),
         to_block: "sink".into(),

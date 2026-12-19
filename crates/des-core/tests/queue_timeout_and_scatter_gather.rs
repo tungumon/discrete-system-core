@@ -39,6 +39,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -59,6 +61,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -77,6 +81,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -87,6 +93,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -97,11 +105,14 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".to_string(),
                 from_port: "out".to_string(),
                 to_block: "q".to_string(),
@@ -109,6 +120,7 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "q".to_string(),
                 from_port: "out".to_string(),
                 to_block: "srv".to_string(),
@@ -116,6 +128,7 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "q".to_string(),
                 from_port: "timeout".to_string(),
                 to_block: "timeout_sink".to_string(),
@@ -123,6 +136,7 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "srv".to_string(),
                 from_port: "out".to_string(),
                 to_block: "ok_sink".to_string(),
@@ -130,6 +144,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 active: true,
             },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -190,6 +206,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -220,6 +238,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -246,6 +266,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -272,6 +294,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -292,6 +316,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -302,11 +328,14 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".to_string(),
                 from_port: "out".to_string(),
                 to_block: "fanout".to_string(),
@@ -314,6 +343,7 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "fanout".to_string(),
                 from_port: "to_auth".to_string(),
                 to_block: "auth_svc".to_string(),
@@ -321,6 +351,7 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "fanout".to_string(),
                 from_port: "to_pricing".to_string(),
                 to_block: "price_svc".to_string(),
@@ -328,6 +359,7 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "auth_svc".to_string(),
                 from_port: "out".to_string(),
                 to_block: "join".to_string(),
@@ -335,6 +367,7 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "price_svc".to_string(),
                 from_port: "out".to_string(),
                 to_block: "join".to_string(),
@@ -342,6 +375,7 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "join".to_string(),
                 from_port: "out".to_string(),
                 to_block: "sink".to_string(),
@@ -349,6 +383,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 active: true,
             },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 

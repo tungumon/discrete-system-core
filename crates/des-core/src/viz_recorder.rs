@@ -159,6 +159,9 @@ impl VizRecorder {
             keyframe_interval: self.config.keyframe_interval,
         };
         VizBundle {
+            conformance: None,
+            signal_contracts: Default::default(),
+            dependencies: Vec::new(),
             schema_version: VIZ_SCHEMA_VERSION.to_string(),
             model_name: self.model_name.clone(),
             end_tick,

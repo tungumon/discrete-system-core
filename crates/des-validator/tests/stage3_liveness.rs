@@ -20,6 +20,8 @@ fn base_model(name: &str) -> ModelIR {
         blueprints: BTreeMap::new(),
         blocks: vec![],
         edges: vec![],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -42,6 +44,8 @@ fn rejects_zero_time_feedback_cycle() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -56,6 +60,8 @@ fn rejects_zero_time_feedback_cycle() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -68,6 +74,8 @@ fn rejects_zero_time_feedback_cycle() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -78,11 +86,14 @@ fn rejects_zero_time_feedback_cycle() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".to_string(),
             from_port: "out".to_string(),
             to_block: "q".to_string(),
@@ -90,6 +101,7 @@ fn rejects_zero_time_feedback_cycle() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "q".to_string(),
             from_port: "out".to_string(),
             to_block: "sp".to_string(),
@@ -97,6 +109,7 @@ fn rejects_zero_time_feedback_cycle() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "sp".to_string(),
             from_port: "loop".to_string(),
             to_block: "q".to_string(),
@@ -104,6 +117,7 @@ fn rejects_zero_time_feedback_cycle() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "sp".to_string(),
             from_port: "out".to_string(),
             to_block: "sink".to_string(),
@@ -139,6 +153,8 @@ fn allows_feedback_cycle_containing_processor() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -153,6 +169,8 @@ fn allows_feedback_cycle_containing_processor() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -169,6 +187,8 @@ fn allows_feedback_cycle_containing_processor() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -179,11 +199,14 @@ fn allows_feedback_cycle_containing_processor() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".to_string(),
             from_port: "out".to_string(),
             to_block: "q".to_string(),
@@ -191,6 +214,7 @@ fn allows_feedback_cycle_containing_processor() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "q".to_string(),
             from_port: "out".to_string(),
             to_block: "p".to_string(),
@@ -198,6 +222,7 @@ fn allows_feedback_cycle_containing_processor() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "p".to_string(),
             from_port: "rework".to_string(),
             to_block: "q".to_string(),
@@ -205,6 +230,7 @@ fn allows_feedback_cycle_containing_processor() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "p".to_string(),
             from_port: "out".to_string(),
             to_block: "sink".to_string(),
@@ -242,6 +268,8 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -256,6 +284,8 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -269,6 +299,8 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -279,11 +311,14 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".to_string(),
             from_port: "out".to_string(),
             to_block: "sz".to_string(),
@@ -291,6 +326,7 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "sz".to_string(),
             from_port: "out".to_string(),
             to_block: "rl".to_string(),
@@ -298,6 +334,7 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "rl".to_string(),
             from_port: "out".to_string(),
             to_block: "sink".to_string(),

@@ -69,6 +69,7 @@ fn command_queue_validates_connect_atomically_and_rejects_cycles() {
 
     let mut q = CommandQueue::new();
     q.push(RuntimeCommand::Connect(EdgeSpec {
+        boundary_contract: None,
         from_block: "b".into(),
         from_port: "out".into(),
         to_block: "a".into(),

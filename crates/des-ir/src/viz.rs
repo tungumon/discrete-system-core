@@ -28,6 +28,9 @@ pub struct VizScopeMeta {
 /// Static block metadata entry included in a bundle topology graph.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct VizTopologyBlock {
+    /// Effective domain of the block.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<crate::SystemDomain>,
     /// Canonical slash-delimited block path.
     pub path: String,
     /// Block kind string (`source`, `queue`, `processor`, `sink`, `combiner`, `splitter`, `seize`, `release`).
@@ -48,6 +51,12 @@ pub struct VizTopologyBlock {
     /// Optional source-code traceability reference propagated from `BlockSpec`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_ref: Option<crate::CodeRef>,
+    /// Binding associated with the modeled block.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reality_binding: Option<crate::RealityBinding>,
+    /// Signal channel for a Signal or Await block.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signal_channel: Option<String>,
 }
 
 /// Static graph topology snapshot exported alongside replay keyframes.
@@ -64,6 +73,9 @@ pub struct VizTopology {
 /// Hierarchical composite module node enabling viewer drill-down and breadcrumbs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ModuleNode {
+    /// Effective domain of the module.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<crate::SystemDomain>,
     /// Canonical slash-delimited module path (`"root"` for root).
     pub path: String,
     /// Blueprint name or `"root"`.
@@ -81,6 +93,9 @@ pub struct ModuleNode {
     /// Optional source-code traceability reference propagated from the composite `BlockSpec`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_ref: Option<crate::CodeRef>,
+    /// Binding associated with the modeled module.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reality_binding: Option<crate::RealityBinding>,
 }
 
 /// Point-in-time snapshot of a block stored inside a [`VizKeyframe`].
@@ -282,6 +297,15 @@ pub struct KpiTimePoint {
 /// Self-contained post-run Level 2 visualization replay bundle.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct VizBundle {
+    /// Optional static, semantic, and human review evidence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conformance: Option<crate::ConformanceReport>,
+    /// Optional descriptions of named signal channel boundaries.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub signal_contracts: BTreeMap<String, crate::BoundaryContract>,
+    /// Executable prerequisite graph from the recorded model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dependencies: Vec<crate::DependencyRule>,
     /// Schema version matching [`VIZ_SCHEMA_VERSION`].
     pub schema_version: String,
     /// Source model name.

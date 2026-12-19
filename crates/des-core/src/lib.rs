@@ -17,6 +17,7 @@ pub mod ports;
 pub mod reactive;
 pub mod rng;
 pub mod routing;
+mod signal_broker;
 pub mod simulation;
 pub mod stats;
 pub(crate) mod takt;

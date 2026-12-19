@@ -4,11 +4,12 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use des_ir::{
     extract_dependencies, AllKpisSnapshot, BlockHooks, BlockId, BlockKind, BlockStateKind,
-    CalendarAnchor, CombinerMode, Dependency, EdgeSpec, Effect, EntityId, Expr, FailureTrigger,
-    InterruptPolicy, KpiTimePoint, LayoutHint, ModelIR, ModuleId, ModuleNode, PoolId,
-    PoolKpiSnapshot, PortDirection, PortId, QueueDiscipline, RoutingPolicy, SplitterMode,
-    TaktLineKpi, Tick, TraceEvent, TraceEventKind, TransitionPolicy, Value, ViolationPolicy,
-    VizBundle, VizEntitySummary, VizEventDelta, VizKeyframe, VizTopologyBlock,
+    CalendarAnchor, CombinerMode, Dependency, DependencyExpr, DependencyRule, DependencyScope,
+    EdgeSpec, Effect, EntityId, Expr, FailureTrigger, InterruptPolicy, KpiTimePoint, LayoutHint,
+    ModelIR, ModuleId, ModuleNode, PoolId, PoolKpiSnapshot, PortDirection, PortId, QueueDiscipline,
+    RoutingPolicy, SplitterMode, TaktLineKpi, Tick, TraceEvent, TraceEventKind, TransitionPolicy,
+    Value, ViolationPolicy, VizBundle, VizEntitySummary, VizEventDelta, VizKeyframe,
+    VizTopologyBlock,
 };
 use des_validator::{validate_dynamic_connect, Diagnostic, TopologyView, ValidationReport};
 
@@ -28,6 +29,7 @@ use crate::ports::PortGraph;
 use crate::reactive::{Signal, SubscriptionTable};
 use crate::rng::RngStreams;
 use crate::routing::{select_route_with_ctx, RouteCandidate, RoutingState};
+use crate::signal_broker::{Address, Payload, SignalBroker};
 use crate::stats::{BlockStats, BlockStatsSnapshot};
 use crate::takt::{EolJob, TaktEntity, TaktLineState, TaskProgress, TaskStatus};
 use crate::variables::VariableStore;
@@ -35,17 +37,56 @@ use crate::viz_recorder::{VizConfig, VizRecorder};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum SimEvent {
-    SourceArrival { block: BlockId },
-    ProcessComplete { block: BlockId, job_id: u64 },
-    ScheduledCommand { index: usize },
-    ProcessorScheduleTransition { block: BlockId },
-    PoolScheduleTransition { pool: PoolId },
-    FailureTrigger { block: BlockId, failure_idx: usize },
-    RepairComplete { block: BlockId, failure_idx: usize },
-    TaktPulse { block: BlockId },
-    TaktTaskComplete { block: BlockId, station_idx: usize, job_id: u64 },
-    TaktEolComplete { block: BlockId, job_id: u64 },
-    QueueTimeout { block: BlockId, entity_id: EntityId },
+    SourceArrival {
+        block: BlockId,
+    },
+    ProcessComplete {
+        block: BlockId,
+        job_id: u64,
+    },
+    ScheduledCommand {
+        index: usize,
+    },
+    ProcessorScheduleTransition {
+        block: BlockId,
+    },
+    PoolScheduleTransition {
+        pool: PoolId,
+    },
+    FailureTrigger {
+        block: BlockId,
+        failure_idx: usize,
+    },
+    RepairComplete {
+        block: BlockId,
+        failure_idx: usize,
+    },
+    TaktPulse {
+        block: BlockId,
+    },
+    TaktTaskComplete {
+        block: BlockId,
+        station_idx: usize,
+        job_id: u64,
+    },
+    TaktEolComplete {
+        block: BlockId,
+        job_id: u64,
+    },
+    QueueTimeout {
+        block: BlockId,
+        entity_id: EntityId,
+    },
+    ActionComplete {
+        block: BlockId,
+    },
+    SignalDelivered {
+        id: u64,
+    },
+    AwaitTimeout {
+        block: BlockId,
+        entity_id: EntityId,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -142,6 +183,49 @@ struct ReleaseState {
     pending: Option<Entity>,
 }
 
+#[derive(Debug, Default)]
+struct DependencyGate {
+    rules: Vec<DependencyRule>,
+    by_port: BTreeMap<PortId, Vec<(usize, ModuleId)>>,
+    steps: BTreeMap<String, StepTrigger>,
+    signals: BTreeMap<String, SignalTrigger>,
+    conflict_waiters: BTreeMap<BlockId, BTreeSet<BlockId>>,
+    conflict_members: BTreeMap<String, Vec<BlockId>>,
+    module_exits: BTreeMap<PortId, Vec<String>>,
+    terminal_modules: BTreeMap<BlockId, Vec<String>>,
+}
+
+#[derive(Debug, Default)]
+struct StepTrigger {
+    waiters: BTreeSet<BlockId>,
+    completed: bool,
+    correlation_attrs: BTreeSet<String>,
+    completed_keys: BTreeSet<(String, String)>,
+}
+
+#[derive(Debug, Default)]
+struct SignalTrigger {
+    waiters: BTreeSet<BlockId>,
+    received: bool,
+    received_keys: BTreeSet<String>,
+    track_keys: bool,
+}
+
+#[derive(Clone, Debug)]
+struct ControlState {
+    kind: BlockKind,
+    action: Option<Entity>,
+    waiting: BTreeMap<EntityId, AwaitingEntity>,
+    pending: VecDeque<(PortId, Entity, bool)>,
+}
+
+#[derive(Clone, Debug)]
+struct AwaitingEntity {
+    entity: Entity,
+    address: Address,
+    timeout: Option<EventSeq>,
+}
+
 #[derive(Clone, Debug)]
 enum BlockBehavior {
     Source(SourceState),
@@ -153,6 +237,7 @@ enum BlockBehavior {
     Seize(SeizeState),
     Release(ReleaseState),
     TaktLine(TaktLineState),
+    Control(ControlState),
 }
 
 #[derive(Clone, Debug)]
@@ -173,6 +258,8 @@ struct BlockRuntime {
     layout: Option<LayoutHint>,
     description: Option<String>,
     code_ref: Option<des_ir::CodeRef>,
+    domain: Option<des_ir::SystemDomain>,
+    reality_binding: Option<des_ir::RealityBinding>,
 }
 
 impl BlockRuntime {
@@ -187,6 +274,13 @@ impl BlockRuntime {
             BlockBehavior::Seize(_) => "seize",
             BlockBehavior::Release(_) => "release",
             BlockBehavior::TaktLine(_) => "takt_line",
+            BlockBehavior::Control(control) => match &control.kind {
+                BlockKind::Action { .. } => "action",
+                BlockKind::Decision { .. } => "decision",
+                BlockKind::Signal { .. } => "signal",
+                BlockKind::Await { .. } => "await",
+                _ => unreachable!("only control kinds have control state"),
+            },
         }
     }
 
@@ -219,6 +313,17 @@ impl BlockRuntime {
                 p.retry_queue.iter().for_each(&mut push);
                 p.completed.iter().for_each(&mut push);
                 p.exception_pending.iter().for_each(&mut push);
+            }
+            BlockBehavior::Control(control) => {
+                control.action.iter().for_each(&mut push);
+                control
+                    .waiting
+                    .values()
+                    .for_each(|waiter| push(&waiter.entity));
+                control
+                    .pending
+                    .iter()
+                    .for_each(|(_, entity, _)| push(entity));
             }
             BlockBehavior::Sink(_) => {}
             BlockBehavior::Combiner(c) => {
@@ -284,6 +389,10 @@ impl BlockRuntime {
             BlockBehavior::Seize(sz) => sz.pending.is_some() as u32,
             BlockBehavior::Release(rl) => rl.pending.is_some() as u32,
             BlockBehavior::TaktLine(tl) => tl.total_wip(),
+            BlockBehavior::Control(control) => {
+                (control.waiting.len() + control.pending.len()) as u32
+                    + u32::from(control.action.is_some())
+            }
         }
     }
 
@@ -291,7 +400,7 @@ impl BlockRuntime {
         !matches!(
             self.behavior,
             BlockBehavior::Processor(_) | BlockBehavior::TaktLine(_)
-        )
+        ) && !matches!(&self.behavior, BlockBehavior::Control(control) if control.kind.has_timed_processing())
     }
 
     fn compute_state(&self) -> BlockStateKind {
@@ -299,6 +408,15 @@ impl BlockRuntime {
             return BlockStateKind::Disabled;
         }
         match &self.behavior {
+            BlockBehavior::Control(control) => {
+                if !control.pending.is_empty() {
+                    BlockStateKind::Blocked
+                } else if control.action.is_some() || !control.waiting.is_empty() {
+                    BlockStateKind::Busy
+                } else {
+                    BlockStateKind::Idle
+                }
+            }
             BlockBehavior::Source(s) => {
                 if !s.pending.is_empty() {
                     BlockStateKind::Blocked
@@ -394,6 +512,9 @@ pub struct Simulation {
     ext_in: BTreeMap<(String, String), Vec<(String, String)>>,
     ext_out: BTreeMap<(String, String), Vec<(String, String)>>,
     commands: CommandQueue,
+    signal_broker: SignalBroker,
+    dependencies: DependencyGate,
+    signal_contracts: BTreeMap<String, des_ir::BoundaryContract>,
     scheduled_commands: Vec<RuntimeCommand>,
     rejected_commands: Vec<Diagnostic>,
     next_entity_id: u64,
@@ -659,6 +780,15 @@ impl Simulation {
                 BlockKind::TaktLine(spec) => {
                     BlockBehavior::TaktLine(TaktLineState::new(spec.clone()))
                 }
+                kind @ (BlockKind::Action { .. }
+                | BlockKind::Decision { .. }
+                | BlockKind::Signal { .. }
+                | BlockKind::Await { .. }) => BlockBehavior::Control(ControlState {
+                    kind: kind.clone(),
+                    action: None,
+                    waiting: BTreeMap::new(),
+                    pending: VecDeque::new(),
+                }),
                 BlockKind::Composite { .. } => continue,
             };
 
@@ -679,6 +809,8 @@ impl Simulation {
                 layout: b.layout,
                 description: b.description.clone(),
                 code_ref: b.code_ref.clone(),
+                domain: b.domain,
+                reality_binding: b.effective_binding(),
             };
             let initial_state = runtime.compute_state();
             runtime.stats = BlockStats::new(initial_state);
@@ -700,7 +832,10 @@ impl Simulation {
                     .and_then(|b| b.input_ports.get(&edge.to_port))
                     .copied();
                 if let (Some(fp), Some(tp)) = (fp, tp) {
-                    ports.connect(fp, tp, edge.active);
+                    let id = ports.connect(fp, tp, edge.active);
+                    if let Some(contract) = &edge.boundary_contract {
+                        ports.set_boundary_contract(id, contract);
+                    }
                 }
             }
         }
@@ -731,6 +866,9 @@ impl Simulation {
             ext_in: compiled.ext_in,
             ext_out: compiled.ext_out,
             commands: CommandQueue::new(),
+            signal_broker: SignalBroker::default(),
+            dependencies: DependencyGate::default(),
+            signal_contracts: model.signal_contracts.clone(),
             scheduled_commands,
             rejected_commands: Vec::new(),
             next_entity_id: 1,
@@ -744,6 +882,7 @@ impl Simulation {
             viz_recorder: None,
             sink_invariants: BTreeMap::new(),
         };
+        sim.dependencies = sim.compile_dependencies(&model.dependencies);
         sim.rebuild_subscriptions();
         sim.arm_initial_failures();
         Ok(sim)
@@ -828,6 +967,12 @@ impl Simulation {
                     ports,
                     description: b.description.clone(),
                     code_ref: b.code_ref.clone(),
+                    domain: b.domain,
+                    reality_binding: b.reality_binding.clone(),
+                    signal_channel: match &b.behavior {
+                        BlockBehavior::Control(ControlState { kind: BlockKind::Signal { channel, .. } | BlockKind::Await { channel, .. }, .. }) => Some(channel.clone()),
+                        _ => None,
+                    },
                 }
             })
             .collect();
@@ -852,6 +997,7 @@ impl Simulation {
                                 to_block: to_b.path.clone(),
                                 to_port: tname.to_string(),
                                 active,
+                                boundary_contract: self.ports.boundary_contract(fp, tp).cloned(),
                             });
                         }
                     }
@@ -877,10 +1023,15 @@ impl Simulation {
                 direct_blocks: m.direct_blocks.clone(),
                 description: m.description.clone(),
                 code_ref: m.code_ref.clone(),
+                domain: m.domain,
+                reality_binding: m.reality_binding.clone(),
             })
             .collect();
 
-        Some(viz.build_bundle(self.clock.now().0, blocks, edges, pools, module_tree))
+        let mut bundle = viz.build_bundle(self.clock.now().0, blocks, edges, pools, module_tree);
+        bundle.dependencies.clone_from(&self.dependencies.rules);
+        bundle.signal_contracts.clone_from(&self.signal_contracts);
+        Some(bundle)
     }
 
     /// Runs the simulation until `stop_tick` (inclusive) or until no events remain.
@@ -1362,25 +1513,313 @@ impl Simulation {
         }
     }
 
+    fn compile_dependencies(&self, rules: &[DependencyRule]) -> DependencyGate {
+        let mut gate = DependencyGate {
+            rules: rules.to_vec(),
+            ..Default::default()
+        };
+        for (index, rule) in rules.iter().enumerate() {
+            let mut ports = BTreeSet::new();
+            let module = if let Some(&block) = self.block_by_path.get(&rule.target) {
+                let Some(b) = self.blocks.get(block.0 as usize) else {
+                    continue;
+                };
+                ports.extend(b.input_ports.values().copied());
+                if matches!(b.behavior, BlockBehavior::Source(_)) {
+                    ports.extend(b.primary_output());
+                }
+                b.module
+            } else {
+                for (path, port) in self.ext_in.keys().filter(|(path, _)| path == &rule.target) {
+                    self.collect_boundary_ports(
+                        &self.ext_in,
+                        path,
+                        port,
+                        PortDirection::Input,
+                        &mut ports,
+                    );
+                }
+                for b in self
+                    .blocks
+                    .iter()
+                    .filter(|b| path_in_module(&b.path, &rule.target))
+                {
+                    if matches!(b.behavior, BlockBehavior::Source(_)) {
+                        ports.extend(b.primary_output());
+                    }
+                }
+                let Some(module) = self.module_tree.id_of(&rule.target) else {
+                    continue;
+                };
+                module
+            };
+            let targets: BTreeSet<_> = ports
+                .iter()
+                .filter_map(|&port| self.ports.owner(port))
+                .collect();
+            for port in ports {
+                gate.by_port.entry(port).or_default().push((index, module));
+            }
+            rule.requires.visit(&mut |expr| match expr {
+                DependencyExpr::StepCompleted { path } => {
+                    let trigger = gate.steps.entry(path.clone()).or_default();
+                    trigger.waiters.extend(&targets);
+                    if let DependencyScope::PerCorrelationAttr { attr } = &rule.scope {
+                        trigger.correlation_attrs.insert(attr.clone());
+                    }
+                }
+                DependencyExpr::SignalReceived { channel } => {
+                    let trigger = gate.signals.entry(channel.clone()).or_default();
+                    trigger.waiters.extend(&targets);
+                    trigger.track_keys |=
+                        matches!(rule.scope, DependencyScope::PerCorrelationAttr { .. });
+                }
+                DependencyExpr::ConflictsWith { path } => {
+                    let members = gate
+                        .conflict_members
+                        .entry(path.clone())
+                        .or_insert_with(|| {
+                            if let Some(&block) = self.block_by_path.get(path) {
+                                vec![block]
+                            } else {
+                                self.module_tree
+                                    .child_blocks(path)
+                                    .iter()
+                                    .filter_map(|block| self.block_by_path.get(block).copied())
+                                    .collect()
+                            }
+                        });
+                    for &member in members.iter() {
+                        gate.conflict_waiters
+                            .entry(member)
+                            .or_default()
+                            .extend(&targets);
+                    }
+                }
+                _ => {}
+            });
+        }
+        for (path, port) in self
+            .ext_out
+            .keys()
+            .filter(|(path, _)| gate.steps.contains_key(path))
+        {
+            let mut outputs = BTreeSet::new();
+            self.collect_boundary_ports(
+                &self.ext_out,
+                path,
+                port,
+                PortDirection::Output,
+                &mut outputs,
+            );
+            for output in outputs {
+                gate.module_exits
+                    .entry(output)
+                    .or_default()
+                    .push(path.clone());
+            }
+        }
+        let modules_with_outputs: BTreeSet<_> = self.ext_out.keys().map(|(path, _)| path).collect();
+        for path in gate
+            .steps
+            .keys()
+            .filter(|path| self.module_tree.contains(path) && !modules_with_outputs.contains(path))
+        {
+            for block in self.blocks.iter().filter(|b| {
+                matches!(b.behavior, BlockBehavior::Sink(_)) && path_in_module(&b.path, path)
+            }) {
+                gate.terminal_modules
+                    .entry(block.id)
+                    .or_default()
+                    .push(path.clone());
+            }
+        }
+        gate
+    }
+
+    fn collect_boundary_ports(
+        &self,
+        mappings: &BTreeMap<(String, String), Vec<(String, String)>>,
+        path: &str,
+        port: &str,
+        direction: PortDirection,
+        ports: &mut BTreeSet<PortId>,
+    ) {
+        if let Some(children) = mappings.get(&(path.to_owned(), port.to_owned())) {
+            for (child, port) in children {
+                self.collect_boundary_ports(mappings, child, port, direction, ports);
+            }
+        } else if let Some(b) = self
+            .block_by_path
+            .get(path)
+            .and_then(|id| self.blocks.get(id.0 as usize))
+        {
+            let named_ports = match direction {
+                PortDirection::Input => &b.input_ports,
+                PortDirection::Output => &b.output_ports,
+            };
+            ports.extend(named_ports.get(port).copied());
+        }
+    }
+
+    fn dependencies_allow(&mut self, port: PortId, from: Option<BlockId>, attrs: &Payload) -> bool {
+        let Some(gates) = self.dependencies.by_port.get(&port) else {
+            return true;
+        };
+        let Some(block) = self.ports.owner(port) else {
+            return false;
+        };
+        let source = from.and_then(|id| self.blocks.get(id.0 as usize));
+        let applicable: Vec<_> = gates
+            .iter()
+            .filter_map(|&(id, module)| {
+                let rule = &self.dependencies.rules[id];
+                let internal_transfer = self.module_tree.contains(&rule.target)
+                    && source.is_some_and(|b| path_in_module(&b.path, &rule.target));
+                (!internal_transfer).then(|| (rule.scope.clone(), rule.requires.clone(), module))
+            })
+            .collect();
+        applicable.iter().all(|(scope, expr, module)| {
+            self.evaluate_dependency(expr, scope, block, *module, attrs)
+        })
+    }
+
+    fn evaluate_dependency(
+        &mut self,
+        expr: &DependencyExpr,
+        scope: &DependencyScope,
+        block: BlockId,
+        module: ModuleId,
+        attrs: &Payload,
+    ) -> bool {
+        match expr {
+            DependencyExpr::StepCompleted { path } => self
+                .dependencies
+                .steps
+                .get(path)
+                .is_some_and(|step| match scope {
+                    DependencyScope::Global => step.completed,
+                    DependencyScope::PerCorrelationAttr { attr } => {
+                        attrs.get(attr).is_some_and(|value| {
+                            step.completed_keys
+                                .contains(&(attr.clone(), correlation_value(value)))
+                        })
+                    }
+                }),
+            DependencyExpr::SignalReceived { channel } => self
+                .dependencies
+                .signals
+                .get(channel)
+                .is_some_and(|signal| match scope {
+                    DependencyScope::Global => signal.received,
+                    DependencyScope::PerCorrelationAttr { attr } => {
+                        attrs.get(attr).is_some_and(|value| {
+                            signal.received_keys.contains(&correlation_value(value))
+                        })
+                    }
+                }),
+            DependencyExpr::ExprGuard { expr } => matches!(
+                self.eval_for(block, module, expr, Some(attrs)),
+                Value::Bool(true)
+            ),
+            DependencyExpr::AllOf { rules } => rules
+                .iter()
+                .all(|rule| self.evaluate_dependency(rule, scope, block, module, attrs)),
+            DependencyExpr::AnyOf { rules } => rules
+                .iter()
+                .any(|rule| self.evaluate_dependency(rule, scope, block, module, attrs)),
+            DependencyExpr::AtLeast { k, of } => {
+                of.iter()
+                    .filter(|rule| self.evaluate_dependency(rule, scope, block, module, attrs))
+                    .take(*k as usize)
+                    .count()
+                    == *k as usize
+            }
+            DependencyExpr::Not { rule } => {
+                !self.evaluate_dependency(rule, scope, block, module, attrs)
+            }
+            DependencyExpr::ConflictsWith { path } => self
+                .dependencies
+                .conflict_members
+                .get(path)
+                .is_some_and(|members| {
+                    members.iter().all(|id| {
+                        self.blocks
+                            .get(id.0 as usize)
+                            .is_some_and(|b| b.occupancy() == 0)
+                    })
+                }),
+        }
+    }
+
+    fn record_step_completion(&mut self, block: BlockId, attrs: &Payload) {
+        if let Some(b) = self.blocks.get(block.0 as usize) {
+            if self.dependencies.steps.contains_key(&b.path) {
+                self.record_path_completion(&b.path.clone(), attrs);
+            }
+        }
+    }
+
+    fn record_path_completion(&mut self, path: &str, attrs: &Payload) {
+        if let Some(trigger) = self.dependencies.steps.get_mut(path) {
+            let mut changed = !trigger.completed;
+            trigger.completed = true;
+            for attr in &trigger.correlation_attrs {
+                if let Some(value) = attrs.get(attr) {
+                    changed |= trigger
+                        .completed_keys
+                        .insert((attr.clone(), correlation_value(value)));
+                }
+            }
+            if changed {
+                let targets = trigger.waiters.clone();
+                self.wake_dependency_targets(targets);
+            }
+        }
+    }
+
+    fn wake_dependency_targets(&mut self, targets: BTreeSet<BlockId>) {
+        for target in targets {
+            self.wake_queue.push_back(target);
+            self.notify_upstream_of(target);
+        }
+    }
+
     fn rebuild_subscriptions(&mut self) {
         let mut subs = SubscriptionTable::new();
         for b in self.blocks.iter() {
-            for (pid, expr) in &b.guards {
+            let mut guards: Vec<_> = b
+                .guards
+                .iter()
+                .map(|(&port, expr)| (port, b.module, expr))
+                .collect();
+            for &port in b.input_ports.values().chain(b.output_ports.values()) {
+                if let Some(rules) = self.dependencies.by_port.get(&port) {
+                    for &(index, module) in rules {
+                        self.dependencies.rules[index].requires.visit(&mut |node| {
+                            if let DependencyExpr::ExprGuard { expr } = node {
+                                guards.push((port, module, expr));
+                            }
+                        });
+                    }
+                }
+            }
+            for (pid, module, expr) in guards {
                 let deps = extract_dependencies(expr);
                 for dep in deps.iter() {
                     match dep {
                         Dependency::Var { scope, name } => {
-                            if let Some(vid) = self.vars.resolve(b.module, *scope, name) {
-                                subs.subscribe_var(vid, *pid);
+                            if let Some(vid) = self.vars.resolve(module, *scope, name) {
+                                subs.subscribe_var(vid, pid);
                             }
                         }
                         Dependency::Pool { name } => {
                             if let Some(&pool_id) = self
                                 .pool_name_map
-                                .get(&(b.module, name.clone()))
+                                .get(&(module, name.clone()))
                                 .or_else(|| self.pool_name_map.get(&(ModuleId(0), name.clone())))
                             {
-                                subs.subscribe_pool(pool_id, *pid);
+                                subs.subscribe_pool(pool_id, pid);
                             }
                         }
                         Dependency::Port { block, port } => {
@@ -1391,19 +1830,19 @@ impl Simulation {
                                         .get(port)
                                         .or_else(|| target_b.output_ports.get(port))
                                     {
-                                        subs.subscribe_port(watched, *pid);
+                                        subs.subscribe_port(watched, pid);
                                     }
                                 }
                             }
                         }
                         Dependency::BlockState { block } => {
                             if let Some(&bid) = self.block_by_path.get(block) {
-                                subs.subscribe_block_state(bid, *pid);
+                                subs.subscribe_block_state(bid, pid);
                             }
                         }
                         Dependency::BlockOccupancy { block } => {
                             if let Some(&bid) = self.block_by_path.get(block) {
-                                subs.subscribe_block_occupancy(bid, *pid);
+                                subs.subscribe_block_occupancy(bid, pid);
                             }
                         }
                     }
@@ -1449,6 +1888,11 @@ impl Simulation {
             } => self.handle_takt_task_complete(block, station_idx, job_id),
             SimEvent::TaktEolComplete { block, job_id } => {
                 self.handle_takt_eol_complete(block, job_id)
+            }
+            SimEvent::ActionComplete { block } => self.finish_timed_action(block),
+            SimEvent::SignalDelivered { id } => self.deliver_control_signal(id),
+            SimEvent::AwaitTimeout { block, entity_id } => {
+                self.finish_await(block, entity_id, None)
             }
             SimEvent::QueueTimeout { block, entity_id } => {
                 self.handle_queue_timeout(block, entity_id)
@@ -1991,8 +2435,11 @@ impl Simulation {
         };
         entity.transition_phase(EntityPhase::Blocked, now);
         self.apply_effects(block_id, module, &hooks, Some(&mut entity));
-        if let Some(BlockBehavior::Processor(p)) =
-            self.blocks.get_mut(block_id.0 as usize).map(|b| &mut b.behavior)
+        self.record_step_completion(block_id, entity.attrs());
+        if let Some(BlockBehavior::Processor(p)) = self
+            .blocks
+            .get_mut(block_id.0 as usize)
+            .map(|b| &mut b.behavior)
         {
             p.completed.push_back(entity);
         }
@@ -2025,6 +2472,12 @@ impl Simulation {
                 return false;
             }
             let (out_port, peek, is_exc) = match &b.behavior {
+                BlockBehavior::Control(control) => match control.pending.front() {
+                    Some((port, entity, exception)) => {
+                        (Some(*port), Some(entity.attrs().clone()), *exception)
+                    }
+                    None => (None, None, false),
+                },
                 BlockBehavior::Source(s) => (
                     b.primary_output(),
                     s.pending.front().map(|e| e.attrs().clone()),
@@ -2103,9 +2556,28 @@ impl Simulation {
             )
         };
 
+        if !self.dependencies_allow(out_port, None, &entity_peek) {
+            return false;
+        }
         if let Some(g) = out_guard {
             if !as_bool(&self.eval_for(from_id, module, &g, Some(&entity_peek))).unwrap_or(false) {
                 return false;
+            }
+        }
+
+        if !is_exception_push {
+            if self.blocks.get(from_id.0 as usize).is_some_and(|b| {
+                !matches!(
+                    b.behavior,
+                    BlockBehavior::Processor(_) | BlockBehavior::Control(_)
+                )
+            }) {
+                self.record_step_completion(from_id, &entity_peek);
+            }
+            if let Some(paths) = self.dependencies.module_exits.get(&out_port).cloned() {
+                for path in paths {
+                    self.record_path_completion(&path, &entity_peek);
+                }
             }
         }
 
@@ -2116,7 +2588,7 @@ impl Simulation {
 
         let mut candidates = Vec::with_capacity(targets.len());
         for (edge_idx, (_, to_port)) in targets.iter().enumerate() {
-            let ready = self.can_accept(to_port, &entity_peek);
+            let ready = self.can_accept(to_port, from_id, &entity_peek);
             let occ = self
                 .ports
                 .owner(*to_port)
@@ -2167,6 +2639,9 @@ impl Simulation {
                 return false;
             };
             let e = match &mut b.behavior {
+                BlockBehavior::Control(control) => {
+                    control.pending.pop_front().map(|(_, entity, _)| entity)
+                }
                 BlockBehavior::Source(s) => s.pending.pop_front(),
                 BlockBehavior::Queue(q) => {
                     if is_exception_push {
@@ -2262,10 +2737,18 @@ impl Simulation {
         true
     }
 
-    fn can_accept(&mut self, to_port: &PortId, attrs: &BTreeMap<String, Value>) -> bool {
+    fn can_accept(
+        &mut self,
+        to_port: &PortId,
+        from: BlockId,
+        attrs: &BTreeMap<String, Value>,
+    ) -> bool {
         let Some(to_id) = self.ports.owner(*to_port) else {
             return false;
         };
+        if !self.dependencies_allow(*to_port, Some(from), attrs) {
+            return false;
+        }
         let port_name = self.ports.name(*to_port).unwrap_or("").to_string();
         let now = self.clock.now();
         let (has_room, module, guard, register_waiter) = {
@@ -2315,6 +2798,10 @@ impl Simulation {
                     }
                 }
                 BlockBehavior::Release(rl) => rl.pending.is_none(),
+                BlockBehavior::Control(control) => {
+                    matches!(control.kind, BlockKind::Await { .. })
+                        || (control.action.is_none() && control.pending.is_empty())
+                }
                 BlockBehavior::TaktLine(tl) => tl.can_accept_entry(),
                 BlockBehavior::Source(_) => false,
             };
@@ -2348,6 +2835,7 @@ impl Simulation {
         };
         self.apply_effects(to_id, module, &hooks, Some(&mut entity));
 
+        let mut control_entry = None;
         let mut proc_start: Option<(Expr, Entity)> = None;
         let mut queue_timeout_start: Option<(Expr, EntityId, BTreeMap<String, Value>)> = None;
         let mut takt_entry: Option<Entity> = None;
@@ -2366,6 +2854,9 @@ impl Simulation {
             let primary_out = b.primary_output();
             let out_ports = b.output_ports.clone();
             match &mut b.behavior {
+                BlockBehavior::Control(control) => {
+                    control_entry = Some((control.kind.clone(), entity))
+                }
                 BlockBehavior::Queue(q) => {
                     entity.transition_phase(EntityPhase::Wait, now);
                     if let Some(t_expr) = &q.timeout {
@@ -2509,6 +3000,12 @@ impl Simulation {
             attrs,
         }) = exited_entity
         {
+            self.record_step_completion(sink_id, &attrs);
+            if let Some(paths) = self.dependencies.terminal_modules.get(&sink_id).cloned() {
+                for path in paths {
+                    self.record_path_completion(&path, &attrs);
+                }
+            }
             if let Some(viz) = self.viz_recorder.as_mut() {
                 viz.record_event(
                     now.0,
@@ -2589,6 +3086,10 @@ impl Simulation {
             self.arm_busy_failures(to_id);
         }
 
+        if let Some((kind, entity)) = control_entry {
+            self.accept_control(to_id, module, kind, entity);
+        }
+
         if let Some(ent) = takt_entry {
             self.takt_accept_entry(to_id, module, ent);
         }
@@ -2598,7 +3099,268 @@ impl Simulation {
         }
 
         self.refresh_block_state(to_id);
-        self.emit_signal(&Signal::BlockOccupancyChanged(to_id));
+    }
+
+    fn accept_control(
+        &mut self,
+        block: BlockId,
+        module: ModuleId,
+        kind: BlockKind,
+        mut entity: Entity,
+    ) {
+        let now = self.clock.now();
+        match kind {
+            BlockKind::Action { duration, effects } => {
+                if let Some(duration) = duration {
+                    let ticks = self.control_ticks(block, module, &duration, &entity);
+                    entity.transition_phase(EntityPhase::ValueAdd, now);
+                    if let Some(BlockBehavior::Control(control)) = self
+                        .blocks
+                        .get_mut(block.0 as usize)
+                        .map(|b| &mut b.behavior)
+                    {
+                        control.action = Some(entity);
+                    }
+                    self.fel.schedule(
+                        Tick(now.0.saturating_add(ticks)),
+                        5,
+                        SimEvent::ActionComplete { block },
+                    );
+                } else {
+                    self.complete_action(block, module, &effects, entity);
+                }
+            }
+            BlockKind::Decision {
+                branches,
+                default_port,
+            } => {
+                let port = branches
+                    .iter()
+                    .find(|branch| {
+                        matches!(
+                            self.eval_for(block, module, &branch.condition, Some(entity.attrs())),
+                            Value::Bool(true)
+                        )
+                    })
+                    .map_or(default_port.as_str(), |branch| branch.port.as_str());
+                self.queue_control_output(block, port, entity);
+            }
+            BlockKind::Signal {
+                channel,
+                correlation_key,
+                payload,
+                delivery_latency,
+            } => {
+                let key = self.correlation_key(block, module, correlation_key.as_ref(), &entity);
+                let payload = payload
+                    .into_iter()
+                    .map(|(name, expr)| {
+                        (
+                            name,
+                            self.eval_for(block, module, &expr, Some(entity.attrs())),
+                        )
+                    })
+                    .collect();
+                let ticks = delivery_latency.as_ref().map_or(0, |latency| {
+                    self.control_ticks(block, module, latency, &entity)
+                });
+                let id = self.signal_broker.enqueue((channel, key), payload);
+                self.fel.schedule(
+                    Tick(now.0.saturating_add(ticks)),
+                    5,
+                    SimEvent::SignalDelivered { id },
+                );
+                self.queue_control_output(block, "out", entity);
+            }
+            BlockKind::Await {
+                channel,
+                correlation_key,
+                timeout,
+                ..
+            } => {
+                let key = self.correlation_key(block, module, correlation_key.as_ref(), &entity);
+                let address = (channel, key);
+                let id = entity.id();
+                entity.transition_phase(EntityPhase::Wait, now);
+                let buffered = self.signal_broker.wait(address.clone(), (block, id));
+                let deadline = if buffered.is_none() {
+                    timeout.as_ref().map(|expr| {
+                        let ticks = self.control_ticks(block, module, expr, &entity);
+                        self.fel.schedule(
+                            Tick(now.0.saturating_add(ticks)),
+                            12,
+                            SimEvent::AwaitTimeout {
+                                block,
+                                entity_id: id,
+                            },
+                        )
+                    })
+                } else {
+                    None
+                };
+                if let Some(BlockBehavior::Control(control)) = self
+                    .blocks
+                    .get_mut(block.0 as usize)
+                    .map(|b| &mut b.behavior)
+                {
+                    control.waiting.insert(
+                        id,
+                        AwaitingEntity {
+                            entity,
+                            address,
+                            timeout: deadline,
+                        },
+                    );
+                }
+                if let Some(payload) = buffered {
+                    self.finish_await(block, id, Some(payload));
+                }
+            }
+            _ => unreachable!("only control kinds have control state"),
+        }
+    }
+
+    fn control_ticks(
+        &mut self,
+        block: BlockId,
+        module: ModuleId,
+        expr: &Expr,
+        entity: &Entity,
+    ) -> u64 {
+        as_duration_ticks(&self.eval_for(block, module, expr, Some(entity.attrs()))).unwrap_or(0)
+    }
+
+    fn correlation_key(
+        &mut self,
+        block: BlockId,
+        module: ModuleId,
+        expr: Option<&Expr>,
+        entity: &Entity,
+    ) -> Option<String> {
+        expr.map(|expr| {
+            let value = self.eval_for(block, module, expr, Some(entity.attrs()));
+            correlation_value(&value)
+        })
+    }
+
+    fn queue_control_output(&mut self, block: BlockId, port: &str, entity: Entity) {
+        let Some(b) = self.blocks.get_mut(block.0 as usize) else {
+            return;
+        };
+        if let (BlockBehavior::Control(control), Some(output)) =
+            (&mut b.behavior, b.output_ports.get(port))
+        {
+            let exception = Some(*output) == b.exception_output
+                || (port == "exception" && matches!(control.kind, BlockKind::Await { .. }));
+            let completed = (!exception && self.dependencies.steps.contains_key(&b.path))
+                .then(|| entity.attrs().clone());
+            control.pending.push_back((*output, entity, exception));
+            if let Some(attrs) = completed {
+                self.record_step_completion(block, &attrs);
+            }
+            self.wake_queue.push_back(block);
+        }
+        self.refresh_block_state(block);
+    }
+
+    fn finish_timed_action(&mut self, block: BlockId) {
+        let Some(b) = self.blocks.get_mut(block.0 as usize) else {
+            return;
+        };
+        if let BlockBehavior::Control(ControlState {
+            kind: BlockKind::Action { effects, .. },
+            action: Some(_),
+            ..
+        }) = &b.behavior
+        {
+            let effects = effects.clone();
+            let module = b.module;
+            if let BlockBehavior::Control(control) = &mut b.behavior {
+                if let Some(entity) = control.action.take() {
+                    self.complete_action(block, module, &effects, entity);
+                }
+            }
+        }
+    }
+
+    fn complete_action(
+        &mut self,
+        block: BlockId,
+        module: ModuleId,
+        effects: &[Effect],
+        mut entity: Entity,
+    ) {
+        self.apply_effects(block, module, effects, Some(&mut entity));
+        let Some(b) = self.blocks.get(block.0 as usize) else {
+            return;
+        };
+        let hooks = b.hooks.on_complete.clone();
+        self.apply_effects(block, module, &hooks, Some(&mut entity));
+        entity.transition_phase(EntityPhase::Blocked, self.clock.now());
+        self.queue_control_output(block, "out", entity);
+    }
+
+    fn deliver_control_signal(&mut self, id: u64) {
+        if let Some((address, payload)) = self.signal_broker.take_delivery(id) {
+            if let Some(trigger) = self.dependencies.signals.get_mut(&address.0) {
+                let mut changed = !trigger.received;
+                trigger.received = true;
+                if trigger.track_keys {
+                    if let Some(key) = &address.1 {
+                        changed |= trigger.received_keys.insert(key.clone());
+                    }
+                }
+                if changed {
+                    let targets = trigger.waiters.clone();
+                    self.wake_dependency_targets(targets);
+                }
+            }
+            if let Some(((block, entity), payload)) = self.signal_broker.deliver(address, payload) {
+                self.finish_await(block, entity, Some(payload));
+            }
+        }
+    }
+
+    fn finish_await(&mut self, block: BlockId, id: EntityId, payload: Option<Payload>) {
+        let Some(b) = self.blocks.get_mut(block.0 as usize) else {
+            return;
+        };
+        let BlockBehavior::Control(control) = &mut b.behavior else {
+            return;
+        };
+        let Some(AwaitingEntity {
+            mut entity,
+            address,
+            timeout,
+        }) = control.waiting.remove(&id)
+        else {
+            return;
+        };
+        if let Some(payload) = payload {
+            if let Some(timeout) = timeout {
+                self.fel.cancel(timeout);
+            }
+            if matches!(
+                control.kind,
+                BlockKind::Await {
+                    merge_payload: true,
+                    ..
+                }
+            ) {
+                for (name, value) in payload {
+                    entity.set_attr(name, value);
+                }
+            }
+            self.queue_control_output(block, "out", entity);
+        } else {
+            self.signal_broker.remove_waiter(&address, (block, id));
+            self.exception_events += 1;
+            b.stats.record_exception();
+            let hooks = b.hooks.on_exception.clone();
+            let module = b.module;
+            self.apply_effects(block, module, &hooks, Some(&mut entity));
+            self.queue_control_output(block, "exception", entity);
+        }
     }
 
     fn handle_queue_timeout(&mut self, block_id: BlockId, entity_id: EntityId) {
@@ -3241,17 +4003,24 @@ impl Simulation {
 
     fn refresh_block_state(&mut self, block_id: BlockId) {
         let now = self.clock.now();
-        let (path, prev_state, next_state) = {
+        let (path, prev_state, next_state, prev_occ, occ) = {
             let Some(b) = self.blocks.get_mut(block_id.0 as usize) else {
                 return;
             };
             let prev = b.stats.current_state();
             let next = b.compute_state();
             let occ = b.occupancy();
+            let prev_occ = b.stats.occupancy();
             b.stats.transition_state(next, now);
             b.stats.set_occupancy(occ, now);
-            (b.path.clone(), prev, next)
+            (b.path.clone(), prev, next, prev_occ, occ)
         };
+        if prev_occ != occ {
+            self.emit_signal(&Signal::BlockOccupancyChanged(block_id));
+            if let Some(targets) = self.dependencies.conflict_waiters.get(&block_id).cloned() {
+                self.wake_dependency_targets(targets);
+            }
+        }
         if prev_state != next_state {
             self.record_trace(
                 TraceEventKind::StateChange,
@@ -3297,7 +4066,9 @@ impl Simulation {
         for pid in self.subs.subscribers_for(signal) {
             if let Some(owner) = self.ports.owner(pid) {
                 self.wake_queue.push_back(owner);
-                if matches!(signal, Signal::PoolChanged(_)) {
+                if matches!(signal, Signal::PoolChanged(_))
+                    || self.dependencies.by_port.contains_key(&pid)
+                {
                     self.notify_upstream_of(owner);
                 }
             }
@@ -3404,6 +4175,7 @@ impl Simulation {
                     ..
                 } => {
                     let probe = EdgeSpec {
+                        boundary_contract: None,
                         from_block,
                         from_port,
                         to_block,
@@ -3659,7 +4431,10 @@ impl Simulation {
             let (Some(fp), Some(tp)) = (fp, tp) else {
                 continue;
             };
-            self.ports.connect(fp, tp, true);
+            let id = self.ports.connect(fp, tp, true);
+            if let Some(contract) = &edge.boundary_contract {
+                self.ports.set_boundary_contract(id, contract);
+            }
             if let Some(viz) = self.viz_recorder.as_mut() {
                 let tick = self.clock.now().0;
                 viz.record_event(
@@ -3780,6 +4555,21 @@ impl Simulation {
             }
         }
         map
+    }
+}
+
+fn path_in_module(path: &str, module: &str) -> bool {
+    path.strip_prefix(module)
+        .is_some_and(|suffix| suffix.starts_with('/'))
+}
+
+fn correlation_value(value: &Value) -> String {
+    match value {
+        Value::Int(value) => format!("int:{value}"),
+        Value::Float(value) => format!("float:{value}"),
+        Value::Bool(value) => format!("bool:{value}"),
+        Value::Str(value) => format!("str:{value}"),
+        Value::Duration(value) => format!("duration:{value}"),
     }
 }
 

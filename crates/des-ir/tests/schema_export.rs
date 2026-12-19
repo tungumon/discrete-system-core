@@ -47,6 +47,8 @@ fn exported_model_ir_schema_matches_file_and_contains_core_definitions() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -57,16 +59,21 @@ fn exported_model_ir_schema_matches_file_and_contains_core_definitions() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
+            boundary_contract: None,
             from_block: "s".to_string(),
             from_port: "out".to_string(),
             to_block: "k".to_string(),
             to_port: "in".to_string(),
             active: true,
         }],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 

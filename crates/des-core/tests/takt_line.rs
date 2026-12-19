@@ -36,6 +36,8 @@ fn build_takt_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -50,6 +52,8 @@ fn build_takt_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -60,6 +64,8 @@ fn build_takt_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -70,11 +76,14 @@ fn build_takt_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     let mut edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".to_string(),
             from_port: "out".to_string(),
             to_block: "q_in".to_string(),
@@ -82,6 +91,7 @@ fn build_takt_model(
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "q_in".to_string(),
             from_port: "out".to_string(),
             to_block: "line".to_string(),
@@ -89,6 +99,7 @@ fn build_takt_model(
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "line".to_string(),
             from_port: "out".to_string(),
             to_block: "sink".to_string(),
@@ -105,9 +116,12 @@ fn build_takt_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         });
         edges.push(EdgeSpec {
+            boundary_contract: None,
             from_block: "line".to_string(),
             from_port: "exception".to_string(),
             to_block: "scrap".to_string(),
@@ -126,6 +140,8 @@ fn build_takt_model(
         blueprints: BTreeMap::new(),
         blocks,
         edges,
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -576,10 +592,13 @@ fn takt_impossible_eol_and_downstream_blocked_hold() {
         enabled: true,
         layout: None,
         description: None,
+        domain: None,
+        reality_binding: None,
         code_ref: None,
     });
     m.edges.retain(|e| !(e.from_block == "line" && e.to_block == "sink"));
     m.edges.push(EdgeSpec {
+        boundary_contract: None,
         from_block: "line".to_string(),
         from_port: "out".to_string(),
         to_block: "slow_out".to_string(),
@@ -587,6 +606,7 @@ fn takt_impossible_eol_and_downstream_blocked_hold() {
         active: true,
     });
     m.edges.push(EdgeSpec {
+        boundary_contract: None,
         from_block: "slow_out".to_string(),
         from_port: "out".to_string(),
         to_block: "sink".to_string(),

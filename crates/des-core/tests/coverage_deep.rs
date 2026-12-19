@@ -38,7 +38,14 @@ fn pool_command_variables_routing_and_expr_vm_unit_branches() {
     assert!(cq.is_empty());
     let specs = vec![
         RuntimeCommandSpec::Connect {
-            edge: EdgeSpec { from_block: "a".into(), from_port: "out".into(), to_block: "b".into(), to_port: "in".into(), active: true },
+            edge: EdgeSpec {
+                boundary_contract: None,
+                from_block: "a".into(),
+                from_port: "out".into(),
+                to_block: "b".into(),
+                to_port: "in".into(),
+                active: true,
+            },
         },
         RuntimeCommandSpec::Disconnect {
             from_block: "a".into(),
@@ -198,6 +205,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -219,6 +228,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -229,6 +240,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -260,6 +273,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -270,6 +285,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -280,16 +297,55 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
-            EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "q".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "q".into(), from_port: "out".into(), to_block: "sz".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "sz".into(), from_port: "out".into(), to_block: "p1".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "p1".into(), from_port: "out".into(), to_block: "rl".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "rl".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "src".into(),
+                from_port: "out".into(),
+                to_block: "q".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "q".into(),
+                from_port: "out".into(),
+                to_block: "sz".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "sz".into(),
+                from_port: "out".into(),
+                to_block: "p1".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "p1".into(),
+                from_port: "out".into(),
+                to_block: "rl".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "rl".into(),
+                from_port: "out".into(),
+                to_block: "sink".into(),
+                to_port: "in".into(),
+                active: true,
+            },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -322,6 +378,7 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
         transition_policy: TransitionPolicy::Drain,
     });
     sim.enqueue_command(RuntimeCommand::Connect(EdgeSpec {
+        boundary_contract: None,
         from_block: "src".into(),
         from_port: "out".into(),
         to_block: "q".into(),

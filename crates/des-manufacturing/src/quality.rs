@@ -94,6 +94,7 @@ impl QualityGateBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),
@@ -124,6 +125,8 @@ impl QualityGateBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -138,6 +141,8 @@ impl QualityGateBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -152,6 +157,8 @@ impl QualityGateBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
             ],

@@ -38,6 +38,8 @@ fn base_takt_model(takt_spec: TaktLineSpec, with_exception_port: bool) -> ModelI
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -48,6 +50,8 @@ fn base_takt_model(takt_spec: TaktLineSpec, with_exception_port: bool) -> ModelI
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -58,11 +62,14 @@ fn base_takt_model(takt_spec: TaktLineSpec, with_exception_port: bool) -> ModelI
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".to_string(),
                 from_port: "out".to_string(),
                 to_block: "line".to_string(),
@@ -70,6 +77,7 @@ fn base_takt_model(takt_spec: TaktLineSpec, with_exception_port: bool) -> ModelI
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "line".to_string(),
                 from_port: "out".to_string(),
                 to_block: "sink".to_string(),
@@ -77,6 +85,8 @@ fn base_takt_model(takt_spec: TaktLineSpec, with_exception_port: bool) -> ModelI
                 active: true,
             },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }

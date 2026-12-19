@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use chrono::{DateTime, NaiveDate};
 use des_ir::{
-    BinaryOp, BlockKind, BlockSpec, Effect, Expr, FailureTrigger, ModelIR, RoutingPolicy,
-    ScheduleRule, UnaryOp, Value, ValueType, VarScope,
+    BinaryOp, BlockKind, BlockSpec, DependencyExpr, Effect, Expr, FailureTrigger, ModelIR,
+    RoutingPolicy, ScheduleRule, UnaryOp, Value, ValueType, VarScope,
 };
 
 use crate::diagnostic::{Diagnostic, DiagnosticCode, ValidationReport};
@@ -23,6 +23,18 @@ struct ScopeEnv<'a> {
 
 /// Runs Stage 2 semantic checks across the model root, blueprints, and flattened paths.
 pub(crate) fn run_stage2(model: &ModelIR, report: &mut ValidationReport) {
+    let dependency_scopes = if model.dependencies.is_empty()
+        || report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == DiagnosticCode::RecursiveBlueprint)
+    {
+        BTreeMap::new()
+    } else {
+        let mut scopes = BTreeMap::new();
+        collect_dependency_scopes(model, &model.blocks, "", None, &mut scopes);
+        scopes
+    };
     // Validate calendar anchor timestamp.
     if let Some(anchor) = &model.calendar_anchor {
         if DateTime::parse_from_rfc3339(&anchor.start_utc).is_err() {
@@ -84,6 +96,7 @@ pub(crate) fn run_stage2(model: &ModelIR, report: &mut ValidationReport) {
         }
     }
     validate_blocks_and_edges("root", &model.blocks, &model.edges, &root_env, report);
+    check_dependency_guards(model, &dependency_scopes, None, &root_env, report);
 
     // Validate each composite blueprint in its own isolated lexical scope.
     for (bp_name, bp) in &model.blueprints {
@@ -153,6 +166,7 @@ pub(crate) fn run_stage2(model: &ModelIR, report: &mut ValidationReport) {
             }
         }
         validate_blocks_and_edges(&scope_path, &bp.blocks, &bp.edges, &bp_env, report);
+        check_dependency_guards(model, &dependency_scopes, Some(bp_name), &bp_env, report);
     }
 
     // Check Seize/Release balance on the flattened graph when blueprints are acyclic.
@@ -163,6 +177,115 @@ pub(crate) fn run_stage2(model: &ModelIR, report: &mut ValidationReport) {
     if !has_bp_cycle {
         let (flat_blocks, flat_edges) = flatten_for_reachability(model);
         check_seize_release_balance(model, &flat_blocks, &flat_edges, report);
+        check_dependency_references(model, &dependency_scopes, &flat_blocks, report);
+    }
+}
+
+fn collect_dependency_scopes<'a>(
+    model: &'a ModelIR,
+    blocks: &'a [BlockSpec],
+    prefix: &str,
+    scope: Option<&'a str>,
+    scopes: &mut BTreeMap<String, Option<&'a str>>,
+) {
+    for block in blocks {
+        let path = if prefix.is_empty() {
+            block.id.clone()
+        } else {
+            format!("{prefix}/{}", block.id)
+        };
+        if let BlockKind::Composite { blueprint } = &block.kind {
+            scopes.insert(path.clone(), Some(blueprint));
+            if let Some(bp) = model.blueprints.get(blueprint) {
+                collect_dependency_scopes(model, &bp.blocks, &path, Some(blueprint), scopes);
+            }
+        } else {
+            scopes.insert(path, scope);
+        }
+    }
+}
+
+fn check_dependency_guards(
+    model: &ModelIR,
+    scopes: &BTreeMap<String, Option<&str>>,
+    scope: Option<&str>,
+    env: &ScopeEnv<'_>,
+    report: &mut ValidationReport,
+) {
+    for rule in model
+        .dependencies
+        .iter()
+        .filter(|rule| scopes.get(&rule.target) == Some(&scope))
+    {
+        rule.requires.visit(&mut |expr| {
+            if let DependencyExpr::ExprGuard { expr } = expr {
+                check_bool_expr(
+                    env,
+                    &format!("dependencies.{}.requires", rule.id),
+                    expr,
+                    report,
+                );
+            }
+        });
+    }
+}
+
+fn check_dependency_references(
+    model: &ModelIR,
+    scopes: &BTreeMap<String, Option<&str>>,
+    blocks: &[FlatBlock],
+    report: &mut ValidationReport,
+) {
+    let channels: BTreeSet<_> = blocks
+        .iter()
+        .filter_map(|block| match &block.spec.kind {
+            BlockKind::Signal { channel, .. } => Some(channel.as_str()),
+            _ => None,
+        })
+        .collect();
+    let mut ids = BTreeSet::new();
+    for rule in &model.dependencies {
+        let location = format!("dependencies.{}", rule.id);
+        if !ids.insert(&rule.id) {
+            report.push(Diagnostic::new(
+                DiagnosticCode::DuplicateId,
+                &location,
+                "Duplicate dependency rule ID",
+            ));
+        }
+        if !scopes.contains_key(&rule.target) {
+            report.push(Diagnostic::new(
+                DiagnosticCode::UnknownBlock,
+                &location,
+                format!("Unknown dependency target '{}'", rule.target),
+            ));
+        }
+        rule.requires.visit(&mut |expr| {
+            let (code, message) = match expr {
+                DependencyExpr::StepCompleted { path } | DependencyExpr::ConflictsWith { path }
+                    if !scopes.contains_key(path) =>
+                {
+                    (
+                        DiagnosticCode::UnknownBlock,
+                        format!("Unknown prerequisite path '{path}'"),
+                    )
+                }
+                DependencyExpr::SignalReceived { channel }
+                    if !channels.contains(channel.as_str()) =>
+                {
+                    (
+                        DiagnosticCode::UnknownSignalChannel,
+                        format!("No producer for signal channel '{channel}'"),
+                    )
+                }
+                DependencyExpr::AtLeast { k, of } if *k == 0 || *k as usize > of.len() => (
+                    DiagnosticCode::InvalidQuantity,
+                    format!("Threshold {k} must be between 1 and {}", of.len()),
+                ),
+                _ => return,
+            };
+            report.push(Diagnostic::new(code, &location, message));
+        });
     }
 }
 
@@ -438,6 +561,49 @@ fn validate_blocks_and_edges(
             BlockKind::TaktLine(spec) => {
                 validate_takt_line(env, &bpath, block, spec, report);
             }
+            BlockKind::Action { duration, effects } => {
+                if let Some(duration) = duration {
+                    check_duration_expr(env, &format!("{bpath}.duration"), duration, report);
+                }
+                for (i, effect) in effects.iter().enumerate() {
+                    check_effect(env, &format!("{bpath}.effects[{i}]"), effect, report);
+                }
+            }
+            BlockKind::Decision { branches, .. } => {
+                for (i, branch) in branches.iter().enumerate() {
+                    check_bool_expr(
+                        env,
+                        &format!("{bpath}.branches[{i}]"),
+                        &branch.condition,
+                        report,
+                    );
+                }
+            }
+            BlockKind::Signal {
+                channel,
+                correlation_key,
+                payload,
+                delivery_latency,
+            } => {
+                check_channel(env, &bpath, channel, correlation_key.as_ref(), report);
+                for (name, value) in payload {
+                    check_expr(env, &format!("{bpath}.payload.{name}"), value, report);
+                }
+                if let Some(latency) = delivery_latency {
+                    check_duration_expr(env, &format!("{bpath}.delivery_latency"), latency, report);
+                }
+            }
+            BlockKind::Await {
+                channel,
+                correlation_key,
+                timeout,
+                ..
+            } => {
+                check_channel(env, &bpath, channel, correlation_key.as_ref(), report);
+                if let Some(timeout) = timeout {
+                    check_duration_expr(env, &format!("{bpath}.timeout"), timeout, report);
+                }
+            }
             BlockKind::Sink | BlockKind::Composite { .. } => {}
         }
 
@@ -507,6 +673,37 @@ fn validate_blocks_and_edges(
                 ));
             }
         }
+    }
+}
+
+fn check_bool_expr(env: &ScopeEnv<'_>, path: &str, expr: &Expr, report: &mut ValidationReport) {
+    if let Some(ty) = check_expr(env, path, expr, report) {
+        if ty != ValueType::Bool {
+            report.push(Diagnostic::new(
+                DiagnosticCode::ExpressionTypeError,
+                path,
+                format!("Expected a Boolean expression, found {ty:?}"),
+            ));
+        }
+    }
+}
+
+fn check_channel(
+    env: &ScopeEnv<'_>,
+    path: &str,
+    channel: &str,
+    correlation_key: Option<&Expr>,
+    report: &mut ValidationReport,
+) {
+    if channel.trim().is_empty() {
+        report.push(Diagnostic::new(
+            DiagnosticCode::InvalidQuantity,
+            format!("{path}.channel"),
+            "Signal channel must be non-empty",
+        ));
+    }
+    if let Some(key) = correlation_key {
+        check_expr(env, &format!("{path}.correlation_key"), key, report);
     }
 }
 

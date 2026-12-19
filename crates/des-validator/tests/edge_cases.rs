@@ -20,6 +20,7 @@ fn detects_duplicate_ids_unknown_blueprint_and_recursive_blueprint() {
         "A".into(),
         CompositeBlueprint {
             name: "A".into(),
+            domain: None,
             global_imports: vec![],
             pool_imports: vec![],
             variables: vec![],
@@ -33,6 +34,8 @@ fn detects_duplicate_ids_unknown_blueprint_and_recursive_blueprint() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             }],
             edges: vec![],
@@ -45,6 +48,7 @@ fn detects_duplicate_ids_unknown_blueprint_and_recursive_blueprint() {
         "B".into(),
         CompositeBlueprint {
             name: "B".into(),
+            domain: None,
             global_imports: vec![],
             pool_imports: vec![],
             variables: vec![],
@@ -58,6 +62,8 @@ fn detects_duplicate_ids_unknown_blueprint_and_recursive_blueprint() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             }],
             edges: vec![],
@@ -91,6 +97,8 @@ fn detects_duplicate_ids_unknown_blueprint_and_recursive_blueprint() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -101,6 +109,8 @@ fn detects_duplicate_ids_unknown_blueprint_and_recursive_blueprint() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -111,10 +121,14 @@ fn detects_duplicate_ids_unknown_blueprint_and_recursive_blueprint() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -161,6 +175,8 @@ fn detects_negative_duration_invalid_calendar_and_bad_combiner_recipe() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -174,6 +190,8 @@ fn detects_negative_duration_invalid_calendar_and_bad_combiner_recipe() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -184,13 +202,31 @@ fn detects_negative_duration_invalid_calendar_and_bad_combiner_recipe() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
-            EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "comb".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "comb".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "src".into(),
+                from_port: "out".into(),
+                to_block: "comb".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "comb".into(),
+                from_port: "out".into(),
+                to_block: "sink".into(),
+                to_port: "in".into(),
+                active: true,
+            },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 

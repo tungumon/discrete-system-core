@@ -1,0 +1,295 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ConformanceReport",
+  "description": "Deterministic combined conformance results for a model.",
+  "type": "object",
+  "required": [
+    "code_coverage_ratio",
+    "findings",
+    "overall_status",
+    "summary"
+  ],
+  "properties": {
+    "agent_audits": {
+      "description": "Original semantic and visual audit evidence.",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/AgentAuditItem"
+      }
+    },
+    "code_coverage_ratio": {
+      "description": "Fraction of eligible workflow and software blocks with a code file anchor.",
+      "type": "number",
+      "format": "double"
+    },
+    "findings": {
+      "description": "Evidence and diagnostics by path.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ConformanceFinding"
+      }
+    },
+    "overall_status": {
+      "description": "Overall status derived from findings across all tiers.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/ConformanceStatus"
+        }
+      ]
+    },
+    "summary": {
+      "description": "Counts by evidence tier and status.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/ConformanceSummary"
+        }
+      ]
+    }
+  },
+  "definitions": {
+    "AgentAuditItem": {
+      "description": "Supplied evidence from a semantic audit or a domain-expert review.",
+      "type": "object",
+      "required": [
+        "claim",
+        "rationale",
+        "status",
+        "target",
+        "tier"
+      ],
+      "properties": {
+        "claim": {
+          "description": "Property reviewed by the agent or domain expert.",
+          "type": "string"
+        },
+        "files_checked": {
+          "description": "Repository files consulted during review.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rationale": {
+          "description": "Explanation connecting the evidence to the claim.",
+          "type": "string"
+        },
+        "status": {
+          "description": "Review outcome.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceStatus"
+            }
+          ]
+        },
+        "target": {
+          "description": "Canonical block or module path.",
+          "type": "string"
+        },
+        "tier": {
+          "description": "Tier 2 or Tier 3 evidence.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceTier"
+            }
+          ]
+        }
+      }
+    },
+    "ConformanceFinding": {
+      "description": "Outcome and supporting evidence for one model path.",
+      "type": "object",
+      "required": [
+        "message",
+        "status",
+        "target",
+        "tier"
+      ],
+      "properties": {
+        "anchor": {
+          "description": "Symbol or route/event associated with the finding.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "Related repository-relative file when available.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "Human-readable finding and evidence.",
+          "type": "string"
+        },
+        "status": {
+          "description": "Outcome of the check.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceStatus"
+            }
+          ]
+        },
+        "target": {
+          "description": "Canonical block or module path.",
+          "type": "string"
+        },
+        "tier": {
+          "description": "Evidence tier.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceTier"
+            }
+          ]
+        }
+      }
+    },
+    "ConformanceStatus": {
+      "description": "Status of a conformance finding or the aggregate report.",
+      "oneOf": [
+        {
+          "description": "Evidence supports the claim.",
+          "type": "string",
+          "enum": [
+            "verified"
+          ]
+        },
+        {
+          "description": "File is missing, inaccessible, or outside the repository.",
+          "type": "string",
+          "enum": [
+            "missing_file"
+          ]
+        },
+        {
+          "description": "A declared symbol or route/event could not be located.",
+          "type": "string",
+          "enum": [
+            "missing_symbol"
+          ]
+        },
+        {
+          "description": "A workflow or software block has no usable code anchor.",
+          "type": "string",
+          "enum": [
+            "unanchored"
+          ]
+        },
+        {
+          "description": "Calibration evidence for a physical binding is pending.",
+          "type": "string",
+          "enum": [
+            "pending_physical_data"
+          ]
+        },
+        {
+          "description": "A semantic or visual audit found a discrepancy.",
+          "type": "string",
+          "enum": [
+            "failed"
+          ]
+        },
+        {
+          "description": "Domain-expert sign-off is pending.",
+          "type": "string",
+          "enum": [
+            "needs_human_review"
+          ]
+        },
+        {
+          "description": "Aggregate report includes at least one discrepancy.",
+          "type": "string",
+          "enum": [
+            "drift_detected"
+          ]
+        }
+      ]
+    },
+    "ConformanceSummary": {
+      "description": "Counts of evidence and outstanding discrepancies.",
+      "type": "object",
+      "required": [
+        "agent_verified",
+        "drifted",
+        "human_verified",
+        "needs_human_review",
+        "pending_physical_data",
+        "static_verified",
+        "unanchored"
+      ],
+      "properties": {
+        "agent_verified": {
+          "description": "Number of verified semantic audit claims.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "drifted": {
+          "description": "Number of failed or drifted checks.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "human_verified": {
+          "description": "Number of verified human review claims.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "needs_human_review": {
+          "description": "Number of items awaiting domain-expert review.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "pending_physical_data": {
+          "description": "Number of items awaiting physical evidence.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "static_verified": {
+          "description": "Number of statically verified paths.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "unanchored": {
+          "description": "Number of workflow/software blocks without code anchors.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        }
+      }
+    },
+    "ConformanceTier": {
+      "description": "Kind of evidence used for a conformance claim.",
+      "oneOf": [
+        {
+          "description": "Tier 1, deterministic repository anchor checks.",
+          "type": "string",
+          "enum": [
+            "static"
+          ]
+        },
+        {
+          "description": "Tier 2, review of implementation semantics with explicit evidence.",
+          "type": "string",
+          "enum": [
+            "agent_semantic"
+          ]
+        },
+        {
+          "description": "Tier 3, visual or domain-expert sign-off.",
+          "type": "string",
+          "enum": [
+            "human_visual"
+          ]
+        }
+      ]
+    }
+  }
+}

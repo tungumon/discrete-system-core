@@ -50,12 +50,15 @@ fn composite_block(id: &str, bp: &CompositeBlueprint) -> BlockSpec {
         enabled: true,
         layout: None,
         description: None,
+        domain: None,
+        reality_binding: None,
         code_ref: None,
     }
 }
 
 fn edge(from_block: &str, from_port: &str, to_block: &str, to_port: &str) -> EdgeSpec {
     EdgeSpec {
+        boundary_contract: None,
         from_block: from_block.to_string(),
         from_port: from_port.to_string(),
         to_block: to_block.to_string(),
@@ -153,6 +156,8 @@ fn build_cloud_api_stack(
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("cache", &cache),
@@ -166,6 +171,8 @@ fn build_cloud_api_stack(
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -177,6 +184,8 @@ fn build_cloud_api_stack(
             edge("app", "out", "db", "in"),
             edge("db", "out", "ok", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -319,6 +328,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -333,6 +344,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -347,6 +360,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -364,6 +379,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -377,6 +394,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -387,6 +406,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -397,6 +418,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
             edge("infer", "out", "release_gpu", "in"),
             edge("release_gpu", "out", "responses", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -549,6 +572,8 @@ fn build_contract_workflow(name: &str, analysts: u32, reviewers: u32) -> ModelIR
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("draft", &draft_bp),
@@ -561,6 +586,8 @@ fn build_contract_workflow(name: &str, analysts: u32, reviewers: u32) -> ModelIR
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -570,6 +597,8 @@ fn build_contract_workflow(name: &str, analysts: u32, reviewers: u32) -> ModelIR
             edge("approval", "approved", "signed", "in"),
             edge("approval", "rejected", "draft", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -714,6 +743,8 @@ fn build_machining_line(name: &str, finish_machines: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("cnc", &cnc),
@@ -728,6 +759,8 @@ fn build_machining_line(name: &str, finish_machines: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -740,6 +773,8 @@ fn build_machining_line(name: &str, finish_machines: u32) -> ModelIR {
             // 10% QC defects loop back to LaserFinish for rework.
             edge("qc", "rework", "finish", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -861,6 +896,8 @@ fn build_gateway_lb_cluster(name: &str, max_in_flight: u32, backends: usize) -> 
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("limiter", &limiter),
@@ -873,6 +910,8 @@ fn build_gateway_lb_cluster(name: &str, max_in_flight: u32, backends: usize) -> 
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -883,6 +922,8 @@ fn build_gateway_lb_cluster(name: &str, max_in_flight: u32, backends: usize) -> 
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -892,6 +933,8 @@ fn build_gateway_lb_cluster(name: &str, max_in_flight: u32, backends: usize) -> 
             edge("limiter", "rejected", "throttled", "in"),
             edge("lb", "out", "served", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -1030,6 +1073,8 @@ fn build_message_broker_pipeline(name: &str, consumers: u32, fail_prob: f64) -> 
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("broker", &broker),
@@ -1041,6 +1086,8 @@ fn build_message_broker_pipeline(name: &str, consumers: u32, fail_prob: f64) -> 
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -1051,6 +1098,8 @@ fn build_message_broker_pipeline(name: &str, consumers: u32, fail_prob: f64) -> 
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -1059,6 +1108,8 @@ fn build_message_broker_pipeline(name: &str, consumers: u32, fail_prob: f64) -> 
             edge("broker", "out", "acked", "in"),
             edge("broker", "dlq", "dlq", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -1204,6 +1255,8 @@ fn build_telemetry_stream(name: &str, workers: u32, batch_latency_ms: u64) -> Mo
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("stream", &stream),
@@ -1215,6 +1268,8 @@ fn build_telemetry_stream(name: &str, workers: u32, batch_latency_ms: u64) -> Mo
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -1222,6 +1277,8 @@ fn build_telemetry_stream(name: &str, workers: u32, batch_latency_ms: u64) -> Mo
             edge("sensors", "out", "stream", "in"),
             edge("stream", "out", "lake", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -1377,6 +1434,8 @@ fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> Mo
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -1393,6 +1452,8 @@ fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> Mo
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("triage", &triage),
@@ -1406,6 +1467,8 @@ fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> Mo
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -1416,6 +1479,8 @@ fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> Mo
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -1427,6 +1492,8 @@ fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> Mo
             edge("vip_desk", "out", "vip_resolved", "in"),
             edge("std_desk", "out", "std_resolved", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -1566,6 +1633,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -1582,6 +1651,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -1596,6 +1667,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -1610,6 +1683,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -1626,6 +1701,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -1639,6 +1716,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -1649,6 +1728,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -1660,6 +1741,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
             edge("consult_treat", "out", "release_doctor", "in"),
             edge("release_doctor", "out", "discharged", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -1798,6 +1881,8 @@ fn build_warehouse_fulfillment(name: &str, pack_lanes: usize) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("pack", &pack),
@@ -1810,6 +1895,8 @@ fn build_warehouse_fulfillment(name: &str, pack_lanes: usize) -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -1818,6 +1905,8 @@ fn build_warehouse_fulfillment(name: &str, pack_lanes: usize) -> ModelIR {
             edge("pack", "out", "palletize", "in"),
             edge("palletize", "out", "shipped", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -2008,6 +2097,8 @@ fn build_login_mfa_workflow(name: &str, cred_workers: u32, bypass_mfa_bug: bool)
                 enabled: true,
                 layout: None,
                 description: Some("Incoming user login requests (100 req/s)".to_string()),
+                domain: None,
+                reality_binding: None,
                 code_ref: Some(CodeRef {
                     file: Some("src/routes/auth.ts".to_string()),
                     symbol: Some("loginRoute".to_string()),
@@ -2031,6 +2122,8 @@ fn build_login_mfa_workflow(name: &str, cred_workers: u32, bypass_mfa_bug: bool)
                 enabled: true,
                 layout: None,
                 description: Some("Verify TOTP/WebAuthn MFA challenge".to_string()),
+                domain: None,
+                reality_binding: None,
                 code_ref: Some(CodeRef {
                     file: Some("src/auth/mfa.ts".to_string()),
                     symbol: Some("verifyTotpChallenge".to_string()),
@@ -2047,6 +2140,8 @@ fn build_login_mfa_workflow(name: &str, cred_workers: u32, bypass_mfa_bug: bool)
                 enabled: true,
                 layout: None,
                 description: Some("Authenticated session cookie issued".to_string()),
+                domain: None,
+                reality_binding: None,
                 code_ref: Some(CodeRef {
                     file: Some("src/auth/session.ts".to_string()),
                     symbol: Some("sendAuthCookie".to_string()),
@@ -2062,6 +2157,8 @@ fn build_login_mfa_workflow(name: &str, cred_workers: u32, bypass_mfa_bug: bool)
                 enabled: true,
                 layout: None,
                 description: Some("Rate-limited login attempts".to_string()),
+                domain: None,
+                reality_binding: None,
                 code_ref: Some(CodeRef {
                     file: Some("src/auth/rate_limit.ts".to_string()),
                     symbol: Some("sendTooManyRequests".to_string()),
@@ -2078,6 +2175,8 @@ fn build_login_mfa_workflow(name: &str, cred_workers: u32, bypass_mfa_bug: bool)
             edge("mfa_challenge", "out", "session_store", "in"),
             edge("session_store", "out", "authenticated", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }

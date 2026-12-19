@@ -77,6 +77,7 @@ impl CacheLayerBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),
@@ -107,6 +108,8 @@ impl CacheLayerBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -121,6 +124,8 @@ impl CacheLayerBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -135,6 +140,8 @@ impl CacheLayerBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
             ],
@@ -267,6 +274,7 @@ impl DatabaseBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),
@@ -291,6 +299,8 @@ impl DatabaseBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -305,6 +315,8 @@ impl DatabaseBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -321,6 +333,8 @@ impl DatabaseBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -334,6 +348,8 @@ impl DatabaseBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
             ],
@@ -440,6 +456,8 @@ impl ReplicatedDatabaseBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -456,6 +474,8 @@ impl ReplicatedDatabaseBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -473,6 +493,8 @@ impl ReplicatedDatabaseBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -487,6 +509,8 @@ impl ReplicatedDatabaseBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ];
@@ -513,6 +537,8 @@ impl ReplicatedDatabaseBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("read_lb", "out", &rid, "in"));
@@ -521,6 +547,7 @@ impl ReplicatedDatabaseBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),

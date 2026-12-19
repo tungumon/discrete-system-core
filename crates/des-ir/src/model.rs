@@ -240,7 +240,48 @@ pub struct BlockHooks {
     pub on_exception: Vec<Effect>,
 }
 
-/// Discriminated union defining the behavior of each of the 8 primitives plus `Composite`.
+/// Model domain used to group subsystems and identify their boundaries.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SystemDomain {
+    /// Business process or control workflow.
+    Workflow,
+    /// Software service or component.
+    Software,
+    /// Physical equipment or process.
+    Physical,
+    /// Human operation or decision.
+    Human,
+    /// System outside the modeled boundary.
+    External,
+}
+
+/// Describes the agreement at a flow or signal boundary.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BoundaryContract {
+    /// Protocol used at the boundary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<String>,
+    /// Expected service level.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sla: Option<String>,
+    /// Expected failure behavior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_semantics: Option<String>,
+}
+
+/// An ordered branch of a decision.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DecisionBranch {
+    /// Output port selected if the condition is true.
+    pub port: String,
+    /// Boolean expression evaluated against the arriving entity.
+    pub condition: Expr,
+}
+
+/// Discriminated union defining the behavior of primitive and composite blocks.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BlockKind {
@@ -322,6 +363,50 @@ pub enum BlockKind {
         #[serde(default = "default_one")]
         units: u32,
     },
+    /// Applies effects atomically, optionally after a duration.
+    Action {
+        /// Ticks before completing the action.
+        #[serde(default)]
+        duration: Option<Expr>,
+        /// Effects applied in order at completion.
+        #[serde(default)]
+        effects: Vec<Effect>,
+    },
+    /// Routes an arriving entity to the first matching output.
+    Decision {
+        /// Branches in evaluation order.
+        branches: Vec<DecisionBranch>,
+        /// Output used when no branch matches.
+        default_port: String,
+    },
+    /// Publishes an event independently of the entity flow.
+    Signal {
+        /// Named signal channel.
+        channel: String,
+        /// Optional correlation key computed on entry.
+        #[serde(default)]
+        correlation_key: Option<Expr>,
+        /// Attributes carried by the delivered event.
+        #[serde(default)]
+        payload: BTreeMap<String, Expr>,
+        /// Delivery delay in ticks.
+        #[serde(default)]
+        delivery_latency: Option<Expr>,
+    },
+    /// Waits reactively for a matching signal.
+    Await {
+        /// Named signal channel.
+        channel: String,
+        /// Optional correlation key computed on entry. If omitted, wait on the channel alone.
+        #[serde(default)]
+        correlation_key: Option<Expr>,
+        /// Ticks before forwarding to the exception output.
+        #[serde(default)]
+        timeout: Option<Expr>,
+        /// Whether delivered attributes replace matching entity attributes.
+        #[serde(default)]
+        merge_payload: bool,
+    },
     /// Instance of a reusable [`CompositeBlueprint`].
     Composite {
         /// Blueprint key inside [`ModelIR::blueprints`].
@@ -329,6 +414,23 @@ pub enum BlockKind {
     },
     /// Pulsed (takt) multi-station assembly line with Stop-and-Fix or Push-Through and optional PERT constraints.
     TaktLine(crate::takt::TaktLineSpec),
+}
+
+impl BlockKind {
+    /// Returns whether work on an admitted entity can advance the simulation clock.
+    pub fn has_timed_processing(&self) -> bool {
+        match self {
+            Self::Processor { .. } | Self::TaktLine(_) => true,
+            Self::Action { duration: Some(Expr::Lit { value }), .. } => match value {
+                Value::Duration(ticks) => *ticks > 0,
+                Value::Int(ticks) => *ticks > 0,
+                Value::Float(ticks) => ticks.round() > 0.0,
+                _ => false,
+            },
+            Self::Action { duration: Some(_), .. } => true,
+            _ => false,
+        }
+    }
 }
 
 /// Optional source-code traceability reference linking a workflow block to application code.
@@ -351,6 +453,9 @@ pub struct CodeRef {
 /// Concrete block instance inside a model root or composite blueprint.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct BlockSpec {
+    /// Optional domain, inherited from an enclosing module if unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<SystemDomain>,
     /// Block identifier unique within its owning scope.
     pub id: String,
     /// Primitive or composite kind configuration.
@@ -372,11 +477,26 @@ pub struct BlockSpec {
     /// Optional source-code traceability link for software/engineering workflows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_ref: Option<CodeRef>,
+    /// Explicit binding. A legacy code reference is used when this is absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reality_binding: Option<crate::RealityBinding>,
+}
+
+impl BlockSpec {
+    /// Returns the declared binding, including a legacy code reference when applicable.
+    pub fn effective_binding(&self) -> Option<crate::RealityBinding> {
+        self.reality_binding
+            .clone()
+            .or_else(|| self.code_ref.clone().map(crate::RealityBinding::Code))
+    }
 }
 
 /// Directed edge connecting an output port to an input port.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct EdgeSpec {
+    /// Optional contract for this flow boundary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boundary_contract: Option<BoundaryContract>,
     /// Upstream block ID within the owning scope.
     pub from_block: String,
     /// Upstream output port name.
@@ -433,6 +553,9 @@ pub struct PortMapping {
 /// Reusable composition-only blueprint defining a domain module or subsystem.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct CompositeBlueprint {
+    /// Default domain for instances of this blueprint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<SystemDomain>,
     /// Blueprint identifier referenced by [`BlockKind::Composite`].
     pub name: String,
     /// Global variables explicitly imported from model root scope.
@@ -551,6 +674,12 @@ pub struct ScheduledCommandSpec {
 /// Language-agnostic, serializable specification of a complete discrete-event simulation model.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ModelIR {
+    /// Executable prerequisite rules for blocks and modules.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dependencies: Vec<crate::DependencyRule>,
+    /// Optional contracts indexed by signal channel name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub signal_contracts: BTreeMap<String, BoundaryContract>,
     /// Schema version string matching [`SCHEMA_VERSION`].
     #[serde(default = "default_schema_version")]
     pub schema_version: String,

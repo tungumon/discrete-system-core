@@ -76,6 +76,7 @@ fn full_model_ir_json_round_trip_is_deterministic() {
 
     let cell_bp = CompositeBlueprint {
         name: "Cell".to_string(),
+        domain: None,
         global_imports: vec!["emergency_stop".to_string()],
         pool_imports: vec!["techs".to_string()],
         variables: vec![VariableSpec {
@@ -107,6 +108,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 enabled: true,
                 layout: Some(LayoutHint { x: 10.0, y: 20.0 }),
                 description: Some("Input queue".to_string()),
+                domain: None,
+                reality_binding: None,
                 code_ref: Some(des_ir::CodeRef {
                     file: Some("src/auth/login.ts".to_string()),
                     symbol: Some("enqueueLogin".to_string()),
@@ -132,10 +135,13 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
+            boundary_contract: None,
             from_block: "q".to_string(),
             from_port: "out".to_string(),
             to_block: "p".to_string(),
@@ -195,6 +201,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -207,6 +215,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -227,6 +237,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -246,6 +258,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -260,6 +274,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -273,6 +289,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -283,16 +301,21 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
+            boundary_contract: None,
             from_block: "src".to_string(),
             from_port: "out".to_string(),
             to_block: "cell_1".to_string(),
             to_port: "in".to_string(),
             active: true,
         }],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![ScheduledCommandSpec {
             at_tick: 500,
             command: RuntimeCommandSpec::SetCapacity {

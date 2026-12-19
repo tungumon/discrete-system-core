@@ -36,6 +36,13 @@
         }
       ]
     },
+    "dependencies": {
+      "description": "Executable prerequisite rules for blocks and modules.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/DependencyRule"
+      }
+    },
     "edges": {
       "description": "Top-level edges connecting root blocks.",
       "type": "array",
@@ -83,6 +90,13 @@
       "description": "Schema version string matching [`SCHEMA_VERSION`].",
       "default": "1.0.0",
       "type": "string"
+    },
+    "signal_contracts": {
+      "description": "Optional contracts indexed by signal channel name.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/BoundaryContract"
+      }
     },
     "variables": {
       "description": "Global variables accessible at model root or via explicit blueprint `global_imports`.",
@@ -256,7 +270,7 @@
       }
     },
     "BlockKind": {
-      "description": "Discriminated union defining the behavior of each of the 8 primitives plus `Composite`.",
+      "description": "Discriminated union defining the behavior of primitive and composite blocks.",
       "oneOf": [
         {
           "description": "Entity generator creating entities according to an interarrival expression.",
@@ -551,6 +565,170 @@
           }
         },
         {
+          "description": "Applies effects atomically, optionally after a duration.",
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "duration": {
+              "description": "Ticks before completing the action.",
+              "default": null,
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "effects": {
+              "description": "Effects applied in order at completion.",
+              "default": [],
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Effect"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "action"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Routes an arriving entity to the first matching output.",
+          "type": "object",
+          "required": [
+            "branches",
+            "default_port",
+            "kind"
+          ],
+          "properties": {
+            "branches": {
+              "description": "Branches in evaluation order.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DecisionBranch"
+              }
+            },
+            "default_port": {
+              "description": "Output used when no branch matches.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "decision"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Publishes an event independently of the entity flow.",
+          "type": "object",
+          "required": [
+            "channel",
+            "kind"
+          ],
+          "properties": {
+            "channel": {
+              "description": "Named signal channel.",
+              "type": "string"
+            },
+            "correlation_key": {
+              "description": "Optional correlation key computed on entry.",
+              "default": null,
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_latency": {
+              "description": "Delivery delay in ticks.",
+              "default": null,
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "signal"
+              ]
+            },
+            "payload": {
+              "description": "Attributes carried by the delivered event.",
+              "default": {},
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/Expr"
+              }
+            }
+          }
+        },
+        {
+          "description": "Waits reactively for a matching signal.",
+          "type": "object",
+          "required": [
+            "channel",
+            "kind"
+          ],
+          "properties": {
+            "channel": {
+              "description": "Named signal channel.",
+              "type": "string"
+            },
+            "correlation_key": {
+              "description": "Optional correlation key computed on entry. If omitted, wait on the channel alone.",
+              "default": null,
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "await"
+              ]
+            },
+            "merge_payload": {
+              "description": "Whether delivered attributes replace matching entity attributes.",
+              "default": false,
+              "type": "boolean"
+            },
+            "timeout": {
+              "description": "Ticks before forwarding to the exception output.",
+              "default": null,
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
           "description": "Instance of a reusable [`CompositeBlueprint`].",
           "type": "object",
           "required": [
@@ -662,6 +840,17 @@
             "null"
           ]
         },
+        "domain": {
+          "description": "Optional domain, inherited from an enclosing module if unset.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SystemDomain"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "enabled": {
           "description": "Initial enabled state at tick `0`.",
           "default": true,
@@ -711,6 +900,17 @@
           "items": {
             "$ref": "#/definitions/PortSpec"
           }
+        },
+        "reality_binding": {
+          "description": "Explicit binding. A legacy code reference is used when this is absent.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RealityBinding"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -767,6 +967,33 @@
           ]
         }
       ]
+    },
+    "BoundaryContract": {
+      "description": "Describes the agreement at a flow or signal boundary.",
+      "type": "object",
+      "properties": {
+        "failure_semantics": {
+          "description": "Expected failure behavior.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "protocol": {
+          "description": "Protocol used at the boundary.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sla": {
+          "description": "Expected service level.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     },
     "CalendarAnchor": {
       "description": "Optional wall-clock anchor mapping integer ticks to UTC calendar dates and times.",
@@ -905,6 +1132,17 @@
             "$ref": "#/definitions/BlockSpec"
           }
         },
+        "domain": {
+          "description": "Default domain for instances of this blueprint.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SystemDomain"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "edges": {
           "description": "Internal directed edges connecting child blocks.",
           "type": "array",
@@ -1005,6 +1243,302 @@
         }
       }
     },
+    "DecisionBranch": {
+      "description": "An ordered branch of a decision.",
+      "type": "object",
+      "required": [
+        "condition",
+        "port"
+      ],
+      "properties": {
+        "condition": {
+          "description": "Boolean expression evaluated against the arriving entity.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            }
+          ]
+        },
+        "port": {
+          "description": "Output port selected if the condition is true.",
+          "type": "string"
+        }
+      }
+    },
+    "DependencyExpr": {
+      "description": "A Boolean prerequisite evaluated before a block or module accepts an entity.",
+      "oneOf": [
+        {
+          "description": "The named step has completed.",
+          "type": "object",
+          "required": [
+            "kind",
+            "path"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "step_completed"
+              ]
+            },
+            "path": {
+              "description": "Canonical block or module path.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "At least one matching delivery has occurred on the channel.",
+          "type": "object",
+          "required": [
+            "channel",
+            "kind"
+          ],
+          "properties": {
+            "channel": {
+              "description": "Signal channel name.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "signal_received"
+              ]
+            }
+          }
+        },
+        {
+          "description": "A compiled expression evaluates to true.",
+          "type": "object",
+          "required": [
+            "expr",
+            "kind"
+          ],
+          "properties": {
+            "expr": {
+              "description": "Boolean expression in the target block's lexical scope.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "expr_guard"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Every rule must hold.",
+          "type": "object",
+          "required": [
+            "kind",
+            "rules"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "all_of"
+              ]
+            },
+            "rules": {
+              "description": "Required expressions.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DependencyExpr"
+              }
+            }
+          }
+        },
+        {
+          "description": "At least one rule must hold.",
+          "type": "object",
+          "required": [
+            "kind",
+            "rules"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "any_of"
+              ]
+            },
+            "rules": {
+              "description": "Alternative expressions.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DependencyExpr"
+              }
+            }
+          }
+        },
+        {
+          "description": "At least a threshold number of rules must hold.",
+          "type": "object",
+          "required": [
+            "k",
+            "kind",
+            "of"
+          ],
+          "properties": {
+            "k": {
+              "description": "Required number of satisfied rules.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "at_least"
+              ]
+            },
+            "of": {
+              "description": "Candidate expressions.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DependencyExpr"
+              }
+            }
+          }
+        },
+        {
+          "description": "The expression must be false.",
+          "type": "object",
+          "required": [
+            "kind",
+            "rule"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "not"
+              ]
+            },
+            "rule": {
+              "description": "Expression to negate.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/DependencyExpr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "The other step or module must have no current occupants.",
+          "type": "object",
+          "required": [
+            "kind",
+            "path"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "conflicts_with"
+              ]
+            },
+            "path": {
+              "description": "Canonical block or module path.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "DependencyRule": {
+      "description": "Named gating rule attached to a canonical block or module path.",
+      "type": "object",
+      "required": [
+        "id",
+        "requires",
+        "target"
+      ],
+      "properties": {
+        "description": {
+          "description": "Optional explanation for model readers.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Unique rule identifier.",
+          "type": "string"
+        },
+        "requires": {
+          "description": "Required prerequisite expression.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DependencyExpr"
+            }
+          ]
+        },
+        "scope": {
+          "description": "History used for matching step completions and signal deliveries.",
+          "default": {
+            "kind": "global"
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/DependencyScope"
+            }
+          ]
+        },
+        "target": {
+          "description": "Canonical block or module path whose entry is gated.",
+          "type": "string"
+        }
+      }
+    },
+    "DependencyScope": {
+      "description": "Scope of step and signal history used by a prerequisite.",
+      "oneOf": [
+        {
+          "description": "Any entity can satisfy the prerequisite.",
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "global"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Match history by the entering entity's attribute.",
+          "type": "object",
+          "required": [
+            "attr",
+            "kind"
+          ],
+          "properties": {
+            "attr": {
+              "description": "Attribute supplying the canonical correlation key.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "per_correlation_key"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "DisassembleOutput": {
       "description": "Output specification for a `Splitter` in disassemble mode.",
       "type": "object",
@@ -1044,6 +1578,17 @@
           "description": "Initial active flag; inactive edges can be activated later via `Connect`.",
           "default": true,
           "type": "boolean"
+        },
+        "boundary_contract": {
+          "description": "Optional contract for this flow boundary.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BoundaryContract"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "from_block": {
           "description": "Upstream block ID within the owning scope.",
@@ -2304,6 +2849,120 @@
         }
       ]
     },
+    "RealityBinding": {
+      "description": "Associates a modeled step with evidence in the system it represents.",
+      "oneOf": [
+        {
+          "description": "Implementation anchor in a source repository.",
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "file": {
+              "description": "Repository-relative file path (e.g. `\"src/auth/login.ts\"`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "code"
+              ]
+            },
+            "notes": {
+              "description": "Optional design notes or implementation guidance for agents/engineers.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "route_or_event": {
+              "description": "HTTP route, RPC method, or event/topic name (e.g. `\"POST /api/login\"`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "symbol": {
+              "description": "Function, class, or handler symbol name (e.g. `\"verifyPassword\"`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Physical asset and optional future telemetry anchor.",
+          "type": "object",
+          "required": [
+            "asset_id",
+            "kind"
+          ],
+          "properties": {
+            "asset_id": {
+              "description": "Asset or equipment identifier.",
+              "type": "string"
+            },
+            "calibration_notes": {
+              "description": "Context recorded for future calibration.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "physical"
+              ]
+            },
+            "telemetry_topic": {
+              "description": "Optional topic where the asset exposes measurements.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Human operation described in a standard operating procedure.",
+          "type": "object",
+          "required": [
+            "kind",
+            "role",
+            "sop_doc"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "human"
+              ]
+            },
+            "notes": {
+              "description": "Optional procedural context.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "role": {
+              "description": "Role responsible for the procedure.",
+              "type": "string"
+            },
+            "sop_doc": {
+              "description": "Reference to the standard operating procedure.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
     "ResourcePoolSpec": {
       "description": "Capacity-bounded reusable resource pool specification.",
       "type": "object",
@@ -3009,6 +3668,46 @@
               "type": "boolean"
             }
           }
+        }
+      ]
+    },
+    "SystemDomain": {
+      "description": "Model domain used to group subsystems and identify their boundaries.",
+      "oneOf": [
+        {
+          "description": "Business process or control workflow.",
+          "type": "string",
+          "enum": [
+            "workflow"
+          ]
+        },
+        {
+          "description": "Software service or component.",
+          "type": "string",
+          "enum": [
+            "software"
+          ]
+        },
+        {
+          "description": "Physical equipment or process.",
+          "type": "string",
+          "enum": [
+            "physical"
+          ]
+        },
+        {
+          "description": "Human operation or decision.",
+          "type": "string",
+          "enum": [
+            "human"
+          ]
+        },
+        {
+          "description": "System outside the modeled boundary.",
+          "type": "string",
+          "enum": [
+            "external"
+          ]
         }
       ]
     },

@@ -155,6 +155,10 @@ fn format_block_label(block: &BlockSpec, include_code_refs: bool) -> String {
         BlockKind::Splitter { .. } => "Splitter".to_string(),
         BlockKind::Seize { pool, units, .. } => format!("Seize {units}x {pool}"),
         BlockKind::Release { pool, units } => format!("Release {units}x {pool}"),
+        BlockKind::Action { .. } => "Action".into(),
+        BlockKind::Decision { .. } => "Decision".into(),
+        BlockKind::Signal { channel, .. } => format!("Signal {channel}"),
+        BlockKind::Await { channel, .. } => format!("Await {channel}"),
         BlockKind::Composite { blueprint } => format!("Composite: {blueprint}"),
         BlockKind::TaktLine(_) => "TaktLine".to_string(),
     };

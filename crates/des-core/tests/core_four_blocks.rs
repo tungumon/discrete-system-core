@@ -20,6 +20,8 @@ fn base_model(name: &str) -> ModelIR {
         blueprints: BTreeMap::new(),
         blocks: vec![],
         edges: vec![],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -51,6 +53,8 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -65,6 +69,8 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -92,6 +98,8 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -102,11 +110,14 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".into(),
             from_port: "out".into(),
             to_block: "q".into(),
@@ -114,6 +125,7 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "q".into(),
             from_port: "out".into(),
             to_block: "proc".into(),
@@ -121,6 +133,7 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "proc".into(),
             from_port: "out".into(),
             to_block: "sink".into(),
@@ -161,6 +174,8 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -177,6 +192,8 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -191,6 +208,8 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -207,6 +226,8 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -217,11 +238,14 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".into(),
             from_port: "out".into(),
             to_block: "p1".into(),
@@ -229,6 +253,7 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "p1".into(),
             from_port: "out".into(),
             to_block: "q_mid".into(),
@@ -236,6 +261,7 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "q_mid".into(),
             from_port: "out".into(),
             to_block: "p2".into(),
@@ -243,6 +269,7 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "p2".into(),
             from_port: "out".into(),
             to_block: "sink".into(),
@@ -317,6 +344,8 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -334,6 +363,8 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -350,6 +381,8 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -360,11 +393,14 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".into(),
             from_port: "out".into(),
             to_block: "q".into(),
@@ -372,6 +408,7 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "q".into(),
             from_port: "out".into(),
             to_block: "p".into(),
@@ -379,6 +416,7 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "p".into(),
             from_port: "out".into(),
             to_block: "sink".into(),

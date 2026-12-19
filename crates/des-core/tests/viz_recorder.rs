@@ -12,6 +12,7 @@ use des_ir::{
 fn build_scoped_model() -> ModelIR {
     let ws = CompositeBlueprint {
         name: "WS".into(),
+        domain: None,
         global_imports: vec![],
         pool_imports: vec![],
         variables: vec![],
@@ -30,6 +31,8 @@ fn build_scoped_model() -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -46,10 +49,13 @@ fn build_scoped_model() -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
+            boundary_contract: None,
             from_block: "q".into(),
             from_port: "out".into(),
             to_block: "p".into(),
@@ -95,6 +101,8 @@ fn build_scoped_model() -> ModelIR {
                 enabled: true,
                 layout: Some(des_ir::LayoutHint { x: 0.0, y: 0.0 }),
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -107,6 +115,8 @@ fn build_scoped_model() -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -119,6 +129,8 @@ fn build_scoped_model() -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -129,11 +141,14 @@ fn build_scoped_model() -> ModelIR {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".into(),
                 from_port: "out".into(),
                 to_block: "ws1".into(),
@@ -141,6 +156,7 @@ fn build_scoped_model() -> ModelIR {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "ws1".into(),
                 from_port: "out".into(),
                 to_block: "ws2".into(),
@@ -148,6 +164,7 @@ fn build_scoped_model() -> ModelIR {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "ws2".into(),
                 from_port: "out".into(),
                 to_block: "sink".into(),
@@ -155,6 +172,8 @@ fn build_scoped_model() -> ModelIR {
                 active: true,
             },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![ScheduledCommandSpec {
             at_tick: 100,
             command: RuntimeCommandSpec::SetCapacity {

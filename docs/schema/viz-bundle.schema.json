@@ -27,6 +27,24 @@
         }
       ]
     },
+    "conformance": {
+      "description": "Optional static, semantic, and human review evidence.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ConformanceReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dependencies": {
+      "description": "Executable prerequisite graph from the recorded model.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/DependencyRule"
+      }
+    },
     "end_tick": {
       "description": "Final simulation tick of the run.",
       "type": "integer",
@@ -77,6 +95,13 @@
         }
       ]
     },
+    "signal_contracts": {
+      "description": "Optional descriptions of named signal channel boundaries.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/BoundaryContract"
+      }
+    },
     "topology": {
       "description": "Static topology metadata.",
       "allOf": [
@@ -98,6 +123,151 @@
     }
   },
   "definitions": {
+    "AgentAuditItem": {
+      "description": "Supplied evidence from a semantic audit or a domain-expert review.",
+      "type": "object",
+      "required": [
+        "claim",
+        "rationale",
+        "status",
+        "target",
+        "tier"
+      ],
+      "properties": {
+        "claim": {
+          "description": "Property reviewed by the agent or domain expert.",
+          "type": "string"
+        },
+        "files_checked": {
+          "description": "Repository files consulted during review.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rationale": {
+          "description": "Explanation connecting the evidence to the claim.",
+          "type": "string"
+        },
+        "status": {
+          "description": "Review outcome.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceStatus"
+            }
+          ]
+        },
+        "target": {
+          "description": "Canonical block or module path.",
+          "type": "string"
+        },
+        "tier": {
+          "description": "Tier 2 or Tier 3 evidence.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceTier"
+            }
+          ]
+        }
+      }
+    },
+    "BinaryOp": {
+      "description": "Binary operator supported inside [`Expr`].",
+      "oneOf": [
+        {
+          "description": "Addition.",
+          "type": "string",
+          "enum": [
+            "add"
+          ]
+        },
+        {
+          "description": "Subtraction.",
+          "type": "string",
+          "enum": [
+            "sub"
+          ]
+        },
+        {
+          "description": "Multiplication.",
+          "type": "string",
+          "enum": [
+            "mul"
+          ]
+        },
+        {
+          "description": "Division.",
+          "type": "string",
+          "enum": [
+            "div"
+          ]
+        },
+        {
+          "description": "Modulo remainder.",
+          "type": "string",
+          "enum": [
+            "mod"
+          ]
+        },
+        {
+          "description": "Equality comparison.",
+          "type": "string",
+          "enum": [
+            "eq"
+          ]
+        },
+        {
+          "description": "Inequality comparison.",
+          "type": "string",
+          "enum": [
+            "ne"
+          ]
+        },
+        {
+          "description": "Less-than comparison.",
+          "type": "string",
+          "enum": [
+            "lt"
+          ]
+        },
+        {
+          "description": "Less-than-or-equal comparison.",
+          "type": "string",
+          "enum": [
+            "le"
+          ]
+        },
+        {
+          "description": "Greater-than comparison.",
+          "type": "string",
+          "enum": [
+            "gt"
+          ]
+        },
+        {
+          "description": "Greater-than-or-equal comparison.",
+          "type": "string",
+          "enum": [
+            "ge"
+          ]
+        },
+        {
+          "description": "Logical conjunction.",
+          "type": "string",
+          "enum": [
+            "and"
+          ]
+        },
+        {
+          "description": "Logical disjunction.",
+          "type": "string",
+          "enum": [
+            "or"
+          ]
+        }
+      ]
+    },
     "BlockStateKind": {
       "description": "Canonical operational state tracked by blocks for guards, stats, and visualization.",
       "oneOf": [
@@ -218,6 +388,33 @@
         }
       ]
     },
+    "BoundaryContract": {
+      "description": "Describes the agreement at a flow or signal boundary.",
+      "type": "object",
+      "properties": {
+        "failure_semantics": {
+          "description": "Expected failure behavior.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "protocol": {
+          "description": "Protocol used at the boundary.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sla": {
+          "description": "Expected service level.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
     "CalendarAnchor": {
       "description": "Optional wall-clock anchor mapping integer ticks to UTC calendar dates and times.",
       "type": "object",
@@ -274,6 +471,522 @@
         }
       }
     },
+    "ConformanceFinding": {
+      "description": "Outcome and supporting evidence for one model path.",
+      "type": "object",
+      "required": [
+        "message",
+        "status",
+        "target",
+        "tier"
+      ],
+      "properties": {
+        "anchor": {
+          "description": "Symbol or route/event associated with the finding.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "Related repository-relative file when available.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "Human-readable finding and evidence.",
+          "type": "string"
+        },
+        "status": {
+          "description": "Outcome of the check.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceStatus"
+            }
+          ]
+        },
+        "target": {
+          "description": "Canonical block or module path.",
+          "type": "string"
+        },
+        "tier": {
+          "description": "Evidence tier.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceTier"
+            }
+          ]
+        }
+      }
+    },
+    "ConformanceReport": {
+      "description": "Deterministic combined conformance results for a model.",
+      "type": "object",
+      "required": [
+        "code_coverage_ratio",
+        "findings",
+        "overall_status",
+        "summary"
+      ],
+      "properties": {
+        "agent_audits": {
+          "description": "Original semantic and visual audit evidence.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AgentAuditItem"
+          }
+        },
+        "code_coverage_ratio": {
+          "description": "Fraction of eligible workflow and software blocks with a code file anchor.",
+          "type": "number",
+          "format": "double"
+        },
+        "findings": {
+          "description": "Evidence and diagnostics by path.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ConformanceFinding"
+          }
+        },
+        "overall_status": {
+          "description": "Overall status derived from findings across all tiers.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceStatus"
+            }
+          ]
+        },
+        "summary": {
+          "description": "Counts by evidence tier and status.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConformanceSummary"
+            }
+          ]
+        }
+      }
+    },
+    "ConformanceStatus": {
+      "description": "Status of a conformance finding or the aggregate report.",
+      "oneOf": [
+        {
+          "description": "Evidence supports the claim.",
+          "type": "string",
+          "enum": [
+            "verified"
+          ]
+        },
+        {
+          "description": "File is missing, inaccessible, or outside the repository.",
+          "type": "string",
+          "enum": [
+            "missing_file"
+          ]
+        },
+        {
+          "description": "A declared symbol or route/event could not be located.",
+          "type": "string",
+          "enum": [
+            "missing_symbol"
+          ]
+        },
+        {
+          "description": "A workflow or software block has no usable code anchor.",
+          "type": "string",
+          "enum": [
+            "unanchored"
+          ]
+        },
+        {
+          "description": "Calibration evidence for a physical binding is pending.",
+          "type": "string",
+          "enum": [
+            "pending_physical_data"
+          ]
+        },
+        {
+          "description": "A semantic or visual audit found a discrepancy.",
+          "type": "string",
+          "enum": [
+            "failed"
+          ]
+        },
+        {
+          "description": "Domain-expert sign-off is pending.",
+          "type": "string",
+          "enum": [
+            "needs_human_review"
+          ]
+        },
+        {
+          "description": "Aggregate report includes at least one discrepancy.",
+          "type": "string",
+          "enum": [
+            "drift_detected"
+          ]
+        }
+      ]
+    },
+    "ConformanceSummary": {
+      "description": "Counts of evidence and outstanding discrepancies.",
+      "type": "object",
+      "required": [
+        "agent_verified",
+        "drifted",
+        "human_verified",
+        "needs_human_review",
+        "pending_physical_data",
+        "static_verified",
+        "unanchored"
+      ],
+      "properties": {
+        "agent_verified": {
+          "description": "Number of verified semantic audit claims.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "drifted": {
+          "description": "Number of failed or drifted checks.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "human_verified": {
+          "description": "Number of verified human review claims.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "needs_human_review": {
+          "description": "Number of items awaiting domain-expert review.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "pending_physical_data": {
+          "description": "Number of items awaiting physical evidence.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "static_verified": {
+          "description": "Number of statically verified paths.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "unanchored": {
+          "description": "Number of workflow/software blocks without code anchors.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        }
+      }
+    },
+    "ConformanceTier": {
+      "description": "Kind of evidence used for a conformance claim.",
+      "oneOf": [
+        {
+          "description": "Tier 1, deterministic repository anchor checks.",
+          "type": "string",
+          "enum": [
+            "static"
+          ]
+        },
+        {
+          "description": "Tier 2, review of implementation semantics with explicit evidence.",
+          "type": "string",
+          "enum": [
+            "agent_semantic"
+          ]
+        },
+        {
+          "description": "Tier 3, visual or domain-expert sign-off.",
+          "type": "string",
+          "enum": [
+            "human_visual"
+          ]
+        }
+      ]
+    },
+    "DependencyExpr": {
+      "description": "A Boolean prerequisite evaluated before a block or module accepts an entity.",
+      "oneOf": [
+        {
+          "description": "The named step has completed.",
+          "type": "object",
+          "required": [
+            "kind",
+            "path"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "step_completed"
+              ]
+            },
+            "path": {
+              "description": "Canonical block or module path.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "At least one matching delivery has occurred on the channel.",
+          "type": "object",
+          "required": [
+            "channel",
+            "kind"
+          ],
+          "properties": {
+            "channel": {
+              "description": "Signal channel name.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "signal_received"
+              ]
+            }
+          }
+        },
+        {
+          "description": "A compiled expression evaluates to true.",
+          "type": "object",
+          "required": [
+            "expr",
+            "kind"
+          ],
+          "properties": {
+            "expr": {
+              "description": "Boolean expression in the target block's lexical scope.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "expr_guard"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Every rule must hold.",
+          "type": "object",
+          "required": [
+            "kind",
+            "rules"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "all_of"
+              ]
+            },
+            "rules": {
+              "description": "Required expressions.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DependencyExpr"
+              }
+            }
+          }
+        },
+        {
+          "description": "At least one rule must hold.",
+          "type": "object",
+          "required": [
+            "kind",
+            "rules"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "any_of"
+              ]
+            },
+            "rules": {
+              "description": "Alternative expressions.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DependencyExpr"
+              }
+            }
+          }
+        },
+        {
+          "description": "At least a threshold number of rules must hold.",
+          "type": "object",
+          "required": [
+            "k",
+            "kind",
+            "of"
+          ],
+          "properties": {
+            "k": {
+              "description": "Required number of satisfied rules.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "at_least"
+              ]
+            },
+            "of": {
+              "description": "Candidate expressions.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DependencyExpr"
+              }
+            }
+          }
+        },
+        {
+          "description": "The expression must be false.",
+          "type": "object",
+          "required": [
+            "kind",
+            "rule"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "not"
+              ]
+            },
+            "rule": {
+              "description": "Expression to negate.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/DependencyExpr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "The other step or module must have no current occupants.",
+          "type": "object",
+          "required": [
+            "kind",
+            "path"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "conflicts_with"
+              ]
+            },
+            "path": {
+              "description": "Canonical block or module path.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "DependencyRule": {
+      "description": "Named gating rule attached to a canonical block or module path.",
+      "type": "object",
+      "required": [
+        "id",
+        "requires",
+        "target"
+      ],
+      "properties": {
+        "description": {
+          "description": "Optional explanation for model readers.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Unique rule identifier.",
+          "type": "string"
+        },
+        "requires": {
+          "description": "Required prerequisite expression.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DependencyExpr"
+            }
+          ]
+        },
+        "scope": {
+          "description": "History used for matching step completions and signal deliveries.",
+          "default": {
+            "kind": "global"
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/DependencyScope"
+            }
+          ]
+        },
+        "target": {
+          "description": "Canonical block or module path whose entry is gated.",
+          "type": "string"
+        }
+      }
+    },
+    "DependencyScope": {
+      "description": "Scope of step and signal history used by a prerequisite.",
+      "oneOf": [
+        {
+          "description": "Any entity can satisfy the prerequisite.",
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "global"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Match history by the entering entity's attribute.",
+          "type": "object",
+          "required": [
+            "attr",
+            "kind"
+          ],
+          "properties": {
+            "attr": {
+              "description": "Attribute supplying the canonical correlation key.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "per_correlation_key"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "EdgeSpec": {
       "description": "Directed edge connecting an output port to an input port.",
       "type": "object",
@@ -288,6 +1001,17 @@
           "description": "Initial active flag; inactive edges can be activated later via `Connect`.",
           "default": true,
           "type": "boolean"
+        },
+        "boundary_contract": {
+          "description": "Optional contract for this flow boundary.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BoundaryContract"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "from_block": {
           "description": "Upstream block ID within the owning scope.",
@@ -306,6 +1030,614 @@
           "type": "string"
         }
       }
+    },
+    "Expr": {
+      "description": "Compiled expression tree evaluated natively inside the Rust simulation kernel.",
+      "oneOf": [
+        {
+          "description": "Constant scalar literal value.",
+          "type": "object",
+          "required": [
+            "op",
+            "value"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "lit"
+              ]
+            },
+            "value": {
+              "description": "Literal value.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Reference to a scoped variable.",
+          "type": "object",
+          "required": [
+            "name",
+            "op",
+            "scope"
+          ],
+          "properties": {
+            "name": {
+              "description": "Variable identifier within the scope.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "var"
+              ]
+            },
+            "scope": {
+              "description": "Lexical variable scope.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/VarScope"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Reference to an attribute on the current entity.",
+          "type": "object",
+          "required": [
+            "name",
+            "op"
+          ],
+          "properties": {
+            "name": {
+              "description": "Attribute identifier.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "entity_attr"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Available unit count of a named `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "op",
+            "pool"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "pool_available"
+              ]
+            },
+            "pool": {
+              "description": "Pool name in scope.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Currently seized unit count of a named `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "op",
+            "pool"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "pool_in_use"
+              ]
+            },
+            "pool": {
+              "description": "Pool name in scope.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Total configured unit capacity of a named `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "op",
+            "pool"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "pool_capacity"
+              ]
+            },
+            "pool": {
+              "description": "Pool name in scope.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Boolean readiness state of a block's port.",
+          "type": "object",
+          "required": [
+            "block",
+            "op",
+            "port"
+          ],
+          "properties": {
+            "block": {
+              "description": "Target block ID or path.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "port_ready"
+              ]
+            },
+            "port": {
+              "description": "Target port name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Current entity occupancy of a block.",
+          "type": "object",
+          "required": [
+            "block",
+            "op"
+          ],
+          "properties": {
+            "block": {
+              "description": "Target block ID or path.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "block_occupancy"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Boolean check comparing a block's active state against `state`.",
+          "type": "object",
+          "required": [
+            "block",
+            "op",
+            "state"
+          ],
+          "properties": {
+            "block": {
+              "description": "Target block ID or path.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "block_state_is"
+              ]
+            },
+            "state": {
+              "description": "Expected block operational state.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/BlockStateKind"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Current integer simulation clock tick as a `Duration`.",
+          "type": "object",
+          "required": [
+            "op"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "now"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Unary operation over a single operand.",
+          "type": "object",
+          "required": [
+            "expr",
+            "op",
+            "unary_op"
+          ],
+          "properties": {
+            "expr": {
+              "description": "Operand expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "unary"
+              ]
+            },
+            "unary_op": {
+              "description": "Operator tag.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/UnaryOp"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Binary operation over two operands.",
+          "type": "object",
+          "required": [
+            "binary_op",
+            "left",
+            "op",
+            "right"
+          ],
+          "properties": {
+            "binary_op": {
+              "description": "Operator tag.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/BinaryOp"
+                }
+              ]
+            },
+            "left": {
+              "description": "Left operand expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "binary"
+              ]
+            },
+            "right": {
+              "description": "Right operand expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Conditional ternary expression.",
+          "type": "object",
+          "required": [
+            "cond",
+            "else_expr",
+            "op",
+            "then_expr"
+          ],
+          "properties": {
+            "cond": {
+              "description": "Boolean condition expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "else_expr": {
+              "description": "Evaluated when `cond` is `false`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "if"
+              ]
+            },
+            "then_expr": {
+              "description": "Evaluated when `cond` is `true`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Minimum of two numeric expressions.",
+          "type": "object",
+          "required": [
+            "left",
+            "op",
+            "right"
+          ],
+          "properties": {
+            "left": {
+              "description": "Left numeric operand.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "min"
+              ]
+            },
+            "right": {
+              "description": "Right numeric operand.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Maximum of two numeric expressions.",
+          "type": "object",
+          "required": [
+            "left",
+            "op",
+            "right"
+          ],
+          "properties": {
+            "left": {
+              "description": "Left numeric operand.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "max"
+              ]
+            },
+            "right": {
+              "description": "Right numeric operand.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Clamps `value` to the inclusive interval `[min, max]`.",
+          "type": "object",
+          "required": [
+            "max",
+            "min",
+            "op",
+            "value"
+          ],
+          "properties": {
+            "max": {
+              "description": "Upper bound expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "min": {
+              "description": "Lower bound expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "clamp"
+              ]
+            },
+            "value": {
+              "description": "Input expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Continuous uniform random sample drawn from `[min, max)`.",
+          "type": "object",
+          "required": [
+            "max",
+            "min",
+            "op"
+          ],
+          "properties": {
+            "max": {
+              "description": "Upper bound.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "min": {
+              "description": "Lower bound.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "uniform"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Normal (Gaussian) random sample parameterized by `mean` and `std_dev`.",
+          "type": "object",
+          "required": [
+            "mean",
+            "op",
+            "std_dev"
+          ],
+          "properties": {
+            "mean": {
+              "description": "Distribution mean.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "normal"
+              ]
+            },
+            "std_dev": {
+              "description": "Distribution standard deviation (non-negative).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Exponential random sample parameterized by `mean`.",
+          "type": "object",
+          "required": [
+            "mean",
+            "op"
+          ],
+          "properties": {
+            "mean": {
+              "description": "Distribution mean (positive).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "exponential"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Triangular random sample over `[min, mode, max]`.",
+          "type": "object",
+          "required": [
+            "max",
+            "min",
+            "mode",
+            "op"
+          ],
+          "properties": {
+            "max": {
+              "description": "Upper bound.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "min": {
+              "description": "Lower bound.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "mode": {
+              "description": "Mode (peak).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "triangular"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Bernoulli trial returning `true` with probability `p`.",
+          "type": "object",
+          "required": [
+            "op",
+            "p"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "bernoulli"
+              ]
+            },
+            "p": {
+              "description": "Success probability in `[0.0, 1.0]`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     "KpiTimePoint": {
       "description": "Full-run KPI trend sample retained even when detailed event recording is scoped.",
@@ -510,6 +1842,17 @@
             "type": "string"
           }
         },
+        "domain": {
+          "description": "Effective domain of the module.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SystemDomain"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "parent": {
           "description": "Parent module path (`None` for `\"root\"`).",
           "default": null,
@@ -521,8 +1864,133 @@
         "path": {
           "description": "Canonical slash-delimited module path (`\"root\"` for root).",
           "type": "string"
+        },
+        "reality_binding": {
+          "description": "Binding associated with the modeled module.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RealityBinding"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
+    },
+    "RealityBinding": {
+      "description": "Associates a modeled step with evidence in the system it represents.",
+      "oneOf": [
+        {
+          "description": "Implementation anchor in a source repository.",
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "file": {
+              "description": "Repository-relative file path (e.g. `\"src/auth/login.ts\"`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "code"
+              ]
+            },
+            "notes": {
+              "description": "Optional design notes or implementation guidance for agents/engineers.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "route_or_event": {
+              "description": "HTTP route, RPC method, or event/topic name (e.g. `\"POST /api/login\"`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "symbol": {
+              "description": "Function, class, or handler symbol name (e.g. `\"verifyPassword\"`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Physical asset and optional future telemetry anchor.",
+          "type": "object",
+          "required": [
+            "asset_id",
+            "kind"
+          ],
+          "properties": {
+            "asset_id": {
+              "description": "Asset or equipment identifier.",
+              "type": "string"
+            },
+            "calibration_notes": {
+              "description": "Context recorded for future calibration.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "physical"
+              ]
+            },
+            "telemetry_topic": {
+              "description": "Optional topic where the asset exposes measurements.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Human operation described in a standard operating procedure.",
+          "type": "object",
+          "required": [
+            "kind",
+            "role",
+            "sop_doc"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "human"
+              ]
+            },
+            "notes": {
+              "description": "Optional procedural context.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "role": {
+              "description": "Role responsible for the procedure.",
+              "type": "string"
+            },
+            "sop_doc": {
+              "description": "Reference to the standard operating procedure.",
+              "type": "string"
+            }
+          }
+        }
+      ]
     },
     "RequirementResult": {
       "description": "Evaluation result for a single [`Requirement`].",
@@ -662,6 +2130,46 @@
         }
       ]
     },
+    "SystemDomain": {
+      "description": "Model domain used to group subsystems and identify their boundaries.",
+      "oneOf": [
+        {
+          "description": "Business process or control workflow.",
+          "type": "string",
+          "enum": [
+            "workflow"
+          ]
+        },
+        {
+          "description": "Software service or component.",
+          "type": "string",
+          "enum": [
+            "software"
+          ]
+        },
+        {
+          "description": "Physical equipment or process.",
+          "type": "string",
+          "enum": [
+            "physical"
+          ]
+        },
+        {
+          "description": "Human operation or decision.",
+          "type": "string",
+          "enum": [
+            "human"
+          ]
+        },
+        {
+          "description": "System outside the modeled boundary.",
+          "type": "string",
+          "enum": [
+            "external"
+          ]
+        }
+      ]
+    },
     "TickUnit": {
       "description": "Physical duration represented by a single integer simulation tick.",
       "oneOf": [
@@ -698,6 +2206,176 @@
           "type": "string",
           "enum": [
             "hour"
+          ]
+        }
+      ]
+    },
+    "UnaryOp": {
+      "description": "Unary operator supported inside [`Expr`].",
+      "oneOf": [
+        {
+          "description": "Numeric negation.",
+          "type": "string",
+          "enum": [
+            "neg"
+          ]
+        },
+        {
+          "description": "Logical negation.",
+          "type": "string",
+          "enum": [
+            "not"
+          ]
+        },
+        {
+          "description": "Absolute value.",
+          "type": "string",
+          "enum": [
+            "abs"
+          ]
+        },
+        {
+          "description": "Mathematical floor.",
+          "type": "string",
+          "enum": [
+            "floor"
+          ]
+        },
+        {
+          "description": "Mathematical ceiling.",
+          "type": "string",
+          "enum": [
+            "ceil"
+          ]
+        },
+        {
+          "description": "Round to nearest integer.",
+          "type": "string",
+          "enum": [
+            "round"
+          ]
+        }
+      ]
+    },
+    "Value": {
+      "description": "Scalar value stored in variables, entity attributes, and expression literals.",
+      "oneOf": [
+        {
+          "description": "Signed 64-bit integer value.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "int"
+              ]
+            },
+            "value": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        },
+        {
+          "description": "64-bit floating-point value.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "float"
+              ]
+            },
+            "value": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        },
+        {
+          "description": "Boolean value.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "bool"
+              ]
+            },
+            "value": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "description": "UTF-8 string value.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "str"
+              ]
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Non-negative duration expressed in integer simulation ticks.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "duration"
+              ]
+            },
+            "value": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        }
+      ]
+    },
+    "VarScope": {
+      "description": "Lexical scope selector for variable references and mutations.",
+      "oneOf": [
+        {
+          "description": "Variable declared in the current module or model root scope.",
+          "type": "string",
+          "enum": [
+            "local"
+          ]
+        },
+        {
+          "description": "Variable declared at model root and explicitly imported by a composite blueprint.",
+          "type": "string",
+          "enum": [
+            "global"
           ]
         }
       ]
@@ -1547,6 +3225,17 @@
             "null"
           ]
         },
+        "domain": {
+          "description": "Effective domain of the block.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SystemDomain"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "kind": {
           "description": "Block kind string (`source`, `queue`, `processor`, `sink`, `combiner`, `splitter`, `seize`, `release`).",
           "type": "string"
@@ -1577,6 +3266,24 @@
           "items": {
             "type": "string"
           }
+        },
+        "reality_binding": {
+          "description": "Binding associated with the modeled block.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RealityBinding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signal_channel": {
+          "description": "Signal channel for a Signal or Await block.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     }

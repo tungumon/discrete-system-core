@@ -108,6 +108,7 @@ impl AssemblyStationBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: pool_imports.into_iter().collect(),
             variables: Vec::new(),
@@ -125,6 +126,8 @@ impl AssemblyStationBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -141,6 +144,8 @@ impl AssemblyStationBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
             ],

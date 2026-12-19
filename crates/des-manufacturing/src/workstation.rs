@@ -147,6 +147,8 @@ impl WorkstationBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -163,6 +165,8 @@ impl WorkstationBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ];
@@ -189,6 +193,8 @@ impl WorkstationBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             blocks.push(BlockSpec {
@@ -202,6 +208,8 @@ impl WorkstationBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("q", "out", "seize_op", "in"));
@@ -236,6 +244,7 @@ impl WorkstationBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: pool_imports.into_iter().collect(),
             variables: Vec::new(),
@@ -252,6 +261,7 @@ impl WorkstationBuilder {
 
 pub(crate) fn edge(from_block: &str, from_port: &str, to_block: &str, to_port: &str) -> EdgeSpec {
     EdgeSpec {
+        boundary_contract: None,
         from_block: from_block.to_string(),
         from_port: from_port.to_string(),
         to_block: to_block.to_string(),

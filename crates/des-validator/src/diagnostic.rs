@@ -64,6 +64,10 @@ pub enum DiagnosticCode {
     UnsafeDynamicMutation,
     /// PERT `TaskGraphSpec` precedence edges contain a cycle.
     TaskGraphCycle,
+    /// Step completion prerequisites form a cycle.
+    DependencyCycle,
+    /// A prerequisite references an unknown signal channel.
+    UnknownSignalChannel,
 }
 
 impl DiagnosticCode {
@@ -91,6 +95,8 @@ impl DiagnosticCode {
             DiagnosticCode::InvalidCalendarTimestamp,
             DiagnosticCode::UnbalancedSeizeRelease,
             DiagnosticCode::TaskGraphCycle,
+            DiagnosticCode::DependencyCycle,
+            DiagnosticCode::UnknownSignalChannel,
             DiagnosticCode::StaticDeadlock,
             DiagnosticCode::ZeroTimeCycle,
             DiagnosticCode::UnsafeDynamicMutation,
@@ -100,6 +106,8 @@ impl DiagnosticCode {
     /// Returns the stable machine-readable code string (e.g., `"DES-E101"`).
     pub const fn code_str(self) -> &'static str {
         match self {
+            DiagnosticCode::DependencyCycle => "DEPENDENCY_CYCLE",
+            DiagnosticCode::UnknownSignalChannel => "UNKNOWN_SIGNAL_CHANNEL",
             DiagnosticCode::DuplicateId => "DES-E101",
             DiagnosticCode::UnknownBlock => "DES-E102",
             DiagnosticCode::UnknownPort => "DES-E103",
@@ -140,6 +148,8 @@ impl DiagnosticCode {
     /// Returns a concise one-line description for documentation and tooling.
     pub const fn summary(self) -> &'static str {
         match self {
+            DiagnosticCode::DependencyCycle => "Step completion prerequisites must be acyclic.",
+            DiagnosticCode::UnknownSignalChannel => "Signal prerequisite has no producer.",
             DiagnosticCode::DuplicateId => "Duplicate identifier within the same scope.",
             DiagnosticCode::UnknownBlock => "Edge or mapping references a missing block ID.",
             DiagnosticCode::UnknownPort => "Edge or mapping references a missing port name.",
@@ -170,6 +180,8 @@ impl DiagnosticCode {
     /// Returns a concrete default remediation hint for agents.
     pub const fn default_hint(self) -> &'static str {
         match self {
+            DiagnosticCode::DependencyCycle => "Break the circular step completion requirement.",
+            DiagnosticCode::UnknownSignalChannel => "Reference a channel emitted by a Signal block.",
             DiagnosticCode::DuplicateId => "Rename one of the conflicting identifiers so every ID in scope is unique.",
             DiagnosticCode::UnknownBlock => "Check the block ID spelling or add the missing block before wiring edges.",
             DiagnosticCode::UnknownPort => "Check the block's declared ports and match the exact port name.",

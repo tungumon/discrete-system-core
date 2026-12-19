@@ -109,6 +109,10 @@ impl BlockStats {
         self.last_state_change = now;
     }
 
+    pub(crate) fn occupancy(&self) -> u32 {
+        self.current_occupancy
+    }
+
     /// Updates current occupancy at `now`, flushing the time-weighted integral.
     pub fn set_occupancy(&mut self, occ: u32, now: Tick) {
         let dt = now.0.saturating_sub(self.last_occ_change.0) as u128;

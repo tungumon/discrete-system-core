@@ -20,6 +20,8 @@ fn empty_model(name: &str) -> ModelIR {
         blueprints: BTreeMap::new(),
         blocks: vec![],
         edges: vec![],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -46,6 +48,8 @@ fn rejects_dangling_required_combiner_input_with_actionable_diagnostic() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -63,6 +67,8 @@ fn rejects_dangling_required_combiner_input_with_actionable_diagnostic() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -73,11 +79,14 @@ fn rejects_dangling_required_combiner_input_with_actionable_diagnostic() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".to_string(),
             from_port: "out".to_string(),
             to_block: "comb".to_string(),
@@ -85,6 +94,7 @@ fn rejects_dangling_required_combiner_input_with_actionable_diagnostic() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "comb".to_string(),
             from_port: "out".to_string(),
             to_block: "sink".to_string(),
@@ -118,6 +128,8 @@ fn reports_multiple_structural_errors_together() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -128,10 +140,13 @@ fn reports_multiple_structural_errors_together() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![EdgeSpec {
+        boundary_contract: None,
         from_block: "dup".to_string(),
         from_port: "in".to_string(),
         to_block: "missing".to_string(),
@@ -151,6 +166,7 @@ fn rejects_wrong_edge_direction_and_invalid_blueprint_mapping() {
         "BadBp".to_string(),
         CompositeBlueprint {
             name: "BadBp".to_string(),
+            domain: None,
             global_imports: vec![],
             pool_imports: vec![],
             variables: vec![],
@@ -176,6 +192,8 @@ fn rejects_wrong_edge_direction_and_invalid_blueprint_mapping() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -186,10 +204,13 @@ fn rejects_wrong_edge_direction_and_invalid_blueprint_mapping() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![EdgeSpec {
+        boundary_contract: None,
         from_block: "a".to_string(),
         from_port: "in".to_string(),
         to_block: "b".to_string(),
@@ -220,6 +241,8 @@ fn warns_on_unreachable_and_dead_end_blocks() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -234,6 +257,8 @@ fn warns_on_unreachable_and_dead_end_blocks() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -244,10 +269,13 @@ fn warns_on_unreachable_and_dead_end_blocks() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![EdgeSpec {
+        boundary_contract: None,
         from_block: "src".to_string(),
         from_port: "out".to_string(),
         to_block: "q_dead".to_string(),

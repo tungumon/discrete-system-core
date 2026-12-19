@@ -86,9 +86,13 @@ fn takt_line_spec_roundtrips_json_and_schema() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         }],
         edges: vec![],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 

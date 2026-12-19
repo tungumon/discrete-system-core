@@ -24,6 +24,7 @@ pub(crate) fn edge(
     to_port: &str,
 ) -> des_ir::EdgeSpec {
     des_ir::EdgeSpec {
+        boundary_contract: None,
         from_block: from_block.to_string(),
         from_port: from_port.to_string(),
         to_block: to_block.to_string(),

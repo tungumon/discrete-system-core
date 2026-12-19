@@ -161,6 +161,8 @@ impl ParallelStationBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -175,6 +177,8 @@ impl ParallelStationBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ];
@@ -197,6 +201,8 @@ impl ParallelStationBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
         }
@@ -226,6 +232,8 @@ impl ParallelStationBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
 
@@ -244,6 +252,8 @@ impl ParallelStationBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 });
                 blocks.push(BlockSpec {
@@ -257,6 +267,8 @@ impl ParallelStationBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 });
                 edges.push(edge("in_q", "out", &seize_id, "in"));
@@ -295,6 +307,7 @@ impl ParallelStationBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: pool_imports.into_iter().collect(),
             variables: Vec::new(),

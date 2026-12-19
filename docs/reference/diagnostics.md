@@ -48,3 +48,10 @@ Validation collects **all** diagnostics together rather than stopping at the fir
 | `DES-E301` | `StaticDeadlock` | Error | Seize requests more units than the pool capacity. | Increase the `ResourcePool` capacity or reduce `Seize.units`. |
 | `DES-E302` | `ZeroTimeCycle` | Error | Feedback cycle contains no time-advancing block. | Insert a `Processor` (or positive delay) inside the feedback cycle. |
 | `DES-E303` | `UnsafeDynamicMutation` | Error | Runtime command violates topology or liveness invariants. | Modify the command so port types match and no zero-time cycle is created. |
+
+### Executable dependencies
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `DEPENDENCY_CYCLE` | Error | Step completion prerequisites form a cycle. |
+| `UNKNOWN_SIGNAL_CHANNEL` | Error | A prerequisite names a signal channel without a producer. |

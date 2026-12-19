@@ -13,6 +13,7 @@ use des_ir::{
 fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
     let ws_bp = CompositeBlueprint {
         name: "Workstation".into(),
+        domain: None,
         global_imports: vec!["line_enabled".into()],
         pool_imports: vec![],
         variables: vec![VariableSpec {
@@ -44,6 +45,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -67,10 +70,13 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
+            boundary_contract: None,
             from_block: "q".into(),
             from_port: "out".into(),
             to_block: "p".into(),
@@ -92,6 +98,7 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
 
     let line_bp = CompositeBlueprint {
         name: "ProductionLine".into(),
+        domain: None,
         global_imports: vec![],
         pool_imports: vec![],
         variables: vec![],
@@ -108,6 +115,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -120,10 +129,13 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
+            boundary_contract: None,
             from_block: "ws_1".into(),
             from_port: "out".into(),
             to_block: "ws_2".into(),
@@ -175,6 +187,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -187,6 +201,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -197,11 +213,14 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".into(),
                 from_port: "out".into(),
                 to_block: "line_a".into(),
@@ -209,6 +228,7 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "line_a".into(),
                 from_port: "out".into(),
                 to_block: "sink".into(),
@@ -216,6 +236,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 active: true,
             },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 

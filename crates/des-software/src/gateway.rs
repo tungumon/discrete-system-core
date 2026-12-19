@@ -108,6 +108,8 @@ impl LoadBalancerBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -122,6 +124,8 @@ impl LoadBalancerBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ];
@@ -143,6 +147,8 @@ impl LoadBalancerBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("lb_q", "out", &bid, "in"));
@@ -170,6 +176,7 @@ impl LoadBalancerBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),
@@ -258,6 +265,7 @@ impl RateLimiterBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),
@@ -278,6 +286,8 @@ impl RateLimiterBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -292,6 +302,8 @@ impl RateLimiterBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -306,6 +318,8 @@ impl RateLimiterBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
             ],
@@ -399,6 +413,7 @@ impl CircuitBreakerBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: vec![VariableSpec {
@@ -442,6 +457,8 @@ impl CircuitBreakerBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -456,6 +473,8 @@ impl CircuitBreakerBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -470,6 +489,8 @@ impl CircuitBreakerBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
             ],
@@ -578,6 +599,8 @@ impl ApiGatewayBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -594,6 +617,8 @@ impl ApiGatewayBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ];
@@ -670,6 +695,8 @@ impl ApiGatewayBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             blocks.push(BlockSpec {
@@ -686,6 +713,8 @@ impl ApiGatewayBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("gw_proc", "out", "scatter", "in"));
@@ -702,6 +731,7 @@ impl ApiGatewayBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),

@@ -15,6 +15,7 @@ use des_workflow::{
 
 fn edge(from_block: &str, from_port: &str, to_block: &str, to_port: &str) -> EdgeSpec {
     EdgeSpec {
+        boundary_contract: None,
         from_block: from_block.to_string(),
         from_port: from_port.to_string(),
         to_block: to_block.to_string(),
@@ -91,6 +92,8 @@ fn human_task_and_approval_gate_simulate_and_verify_with_rework_loop() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -103,6 +106,8 @@ fn human_task_and_approval_gate_simulate_and_verify_with_rework_loop() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -119,6 +124,8 @@ fn human_task_and_approval_gate_simulate_and_verify_with_rework_loop() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -129,6 +136,8 @@ fn human_task_and_approval_gate_simulate_and_verify_with_rework_loop() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -139,6 +148,8 @@ fn human_task_and_approval_gate_simulate_and_verify_with_rework_loop() {
             // Rework loop: rejected contracts return to draft!
             edge("approval", "rejected", "draft", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: Vec::new(),
     };
 
@@ -240,6 +251,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -256,6 +269,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -268,6 +283,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -278,6 +295,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -288,6 +307,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
@@ -297,6 +318,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
             edge("triage", "standard", "batch", "in"),
             edge("batch", "out", "done_std", "in"),
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: Vec::new(),
     };
 

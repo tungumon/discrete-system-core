@@ -21,6 +21,8 @@ fn base_model(name: &str) -> ModelIR {
         blueprints: BTreeMap::new(),
         blocks: vec![],
         edges: vec![],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -50,6 +52,8 @@ fn busy_time_failure_waits_for_maintenance_pool_and_releases_on_recovery() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -74,6 +78,8 @@ fn busy_time_failure_waits_for_maintenance_pool_and_releases_on_recovery() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -84,12 +90,28 @@ fn busy_time_failure_waits_for_maintenance_pool_and_releases_on_recovery() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
-        EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "proc".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "proc".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "src".into(),
+            from_port: "out".into(),
+            to_block: "proc".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "proc".into(),
+            from_port: "out".into(),
+            to_block: "sink".into(),
+            to_port: "in".into(),
+            active: true,
+        },
     ];
 
     let mut sim = Simulation::from_model(&model, 1).expect("valid");
@@ -127,6 +149,8 @@ fn cycle_count_failure_triggers_after_exact_completed_cycles() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -141,6 +165,8 @@ fn cycle_count_failure_triggers_after_exact_completed_cycles() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -165,6 +191,8 @@ fn cycle_count_failure_triggers_after_exact_completed_cycles() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -175,13 +203,36 @@ fn cycle_count_failure_triggers_after_exact_completed_cycles() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
-        EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "q".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "q".into(), from_port: "out".into(), to_block: "proc".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "proc".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "src".into(),
+            from_port: "out".into(),
+            to_block: "q".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "q".into(),
+            from_port: "out".into(),
+            to_block: "proc".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "proc".into(),
+            from_port: "out".into(),
+            to_block: "sink".into(),
+            to_port: "in".into(),
+            active: true,
+        },
     ];
 
     let mut sim = Simulation::from_model(&model, 1).expect("valid");
@@ -213,6 +264,8 @@ fn calendar_time_failure_fires_even_when_idle() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -237,6 +290,8 @@ fn calendar_time_failure_fires_even_when_idle() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -247,12 +302,28 @@ fn calendar_time_failure_fires_even_when_idle() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
-        EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "proc".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "proc".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "src".into(),
+            from_port: "out".into(),
+            to_block: "proc".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "proc".into(),
+            from_port: "out".into(),
+            to_block: "sink".into(),
+            to_port: "in".into(),
+            active: true,
+        },
     ];
 
     let mut sim = Simulation::from_model(&model, 1).expect("valid");

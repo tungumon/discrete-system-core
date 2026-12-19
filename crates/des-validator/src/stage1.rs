@@ -309,6 +309,36 @@ fn validate_required_ports(
     }
 
     for block in blocks {
+        let outputs: Vec<&str> = match &block.kind {
+            BlockKind::Decision {
+                branches,
+                default_port,
+            } => branches
+                .iter()
+                .map(|branch| branch.port.as_str())
+                .chain(std::iter::once(default_port.as_str()))
+                .collect(),
+            BlockKind::Await {
+                timeout: Some(_), ..
+            } => vec!["out", "exception"],
+            BlockKind::Action { .. } | BlockKind::Signal { .. } | BlockKind::Await { .. } => {
+                vec!["out"]
+            }
+            _ => Vec::new(),
+        };
+        for output in outputs {
+            if !block
+                .ports
+                .iter()
+                .any(|port| port.name == output && port.direction == PortDirection::Output)
+            {
+                report.push(Diagnostic::new(
+                    DiagnosticCode::UnknownPort,
+                    format!("{scope_path}.{}.{}", block.id, output),
+                    format!("Control block requires an output port named '{output}'"),
+                ));
+            }
+        }
         for port in &block.ports {
             if !port.required {
                 continue;

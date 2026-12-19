@@ -21,6 +21,7 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
         "BadBP".into(),
         CompositeBlueprint {
             name: "BadBP".into(),
+            domain: None,
             global_imports: vec!["missing_global".into()],
             pool_imports: vec!["ops".into(), "missing_pool".into()],
             variables: vec![VariableSpec {
@@ -135,6 +136,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -145,6 +148,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -160,6 +165,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -170,6 +177,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -180,6 +189,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -207,10 +218,14 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 

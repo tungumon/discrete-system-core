@@ -36,6 +36,8 @@ fn queue_timeout_model(timeout: Option<Expr>, with_exception_port: bool) -> Mode
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -50,6 +52,8 @@ fn queue_timeout_model(timeout: Option<Expr>, with_exception_port: bool) -> Mode
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -60,11 +64,14 @@ fn queue_timeout_model(timeout: Option<Expr>, with_exception_port: bool) -> Mode
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".to_string(),
                 from_port: "out".to_string(),
                 to_block: "q".to_string(),
@@ -72,6 +79,7 @@ fn queue_timeout_model(timeout: Option<Expr>, with_exception_port: bool) -> Mode
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "q".to_string(),
                 from_port: "out".to_string(),
                 to_block: "sink".to_string(),
@@ -79,6 +87,8 @@ fn queue_timeout_model(timeout: Option<Expr>, with_exception_port: bool) -> Mode
                 active: true,
             },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }

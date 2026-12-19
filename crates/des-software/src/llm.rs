@@ -122,6 +122,8 @@ impl GpuClusterBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -136,6 +138,8 @@ impl GpuClusterBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ];
@@ -157,6 +161,8 @@ impl GpuClusterBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             blocks.push(BlockSpec {
@@ -173,6 +179,8 @@ impl GpuClusterBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             blocks.push(BlockSpec {
@@ -186,6 +194,8 @@ impl GpuClusterBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("dispatch_q", "out", &seize_id, "in"));
@@ -215,6 +225,7 @@ impl GpuClusterBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: pool_imports.into_iter().collect(),
             variables: Vec::new(),
@@ -362,6 +373,8 @@ impl LlmInferenceEngineBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -376,6 +389,8 @@ impl LlmInferenceEngineBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -392,6 +407,8 @@ impl LlmInferenceEngineBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -408,6 +425,8 @@ impl LlmInferenceEngineBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -421,6 +440,8 @@ impl LlmInferenceEngineBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ];
@@ -470,6 +491,8 @@ impl LlmInferenceEngineBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("seize_kv", "out", "prefix_cache", "in"));
@@ -500,6 +523,7 @@ impl LlmInferenceEngineBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: pool_imports.into_iter().collect(),
             variables: Vec::new(),

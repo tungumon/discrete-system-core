@@ -16,6 +16,9 @@ fn viz_bundle_round_trip_and_schema_sync() {
     kpis.insert("proc".to_string(), 0.75);
 
     let bundle = VizBundle {
+        conformance: None,
+        signal_contracts: Default::default(),
+        dependencies: Vec::new(),
         schema_version: VIZ_SCHEMA_VERSION.to_string(),
         model_name: "demo".to_string(),
         end_tick: 100,
@@ -28,6 +31,7 @@ fn viz_bundle_round_trip_and_schema_sync() {
         },
         topology: VizTopology {
             blocks: vec![VizTopologyBlock {
+                signal_channel: None,
                 path: "proc".to_string(),
                 kind: "processor".to_string(),
                 module: "root".to_string(),
@@ -35,6 +39,8 @@ fn viz_bundle_round_trip_and_schema_sync() {
                 layout: Some(LayoutHint { x: 100.0, y: 200.0 }),
                 ports: vec!["in".to_string(), "out".to_string()],
                 description: Some("Process step".to_string()),
+                domain: None,
+                reality_binding: None,
                 code_ref: Some(des_ir::CodeRef {
                     file: Some("src/worker.rs".to_string()),
                     symbol: Some("handle_item".to_string()),
@@ -43,6 +49,7 @@ fn viz_bundle_round_trip_and_schema_sync() {
                 }),
             }],
             edges: vec![EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".to_string(),
                 from_port: "out".to_string(),
                 to_block: "proc".to_string(),
@@ -58,6 +65,8 @@ fn viz_bundle_round_trip_and_schema_sync() {
             child_modules: vec![],
             direct_blocks: vec!["proc".to_string()],
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         }],
         keyframes: vec![VizKeyframe {

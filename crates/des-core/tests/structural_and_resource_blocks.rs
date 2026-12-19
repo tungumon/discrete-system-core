@@ -21,6 +21,8 @@ fn base_model(name: &str) -> ModelIR {
         blueprints: BTreeMap::new(),
         blocks: vec![],
         edges: vec![],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -52,6 +54,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -68,6 +72,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -85,6 +91,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -101,6 +109,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -113,6 +123,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -123,11 +135,14 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src_pallet".into(),
             from_port: "out".into(),
             to_block: "kit".into(),
@@ -135,6 +150,7 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src_box".into(),
             from_port: "out".into(),
             to_block: "kit".into(),
@@ -142,6 +158,7 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "kit".into(),
             from_port: "out".into(),
             to_block: "transit".into(),
@@ -149,6 +166,7 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "transit".into(),
             from_port: "out".into(),
             to_block: "unpack".into(),
@@ -156,6 +174,7 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "unpack".into(),
             from_port: "out".into(),
             to_block: "sink".into(),
@@ -200,6 +219,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -216,6 +237,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -236,6 +259,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -266,6 +291,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -276,6 +303,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -286,11 +315,14 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "frames".into(),
             from_port: "out".into(),
             to_block: "asm".into(),
@@ -298,6 +330,7 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "wheels".into(),
             from_port: "out".into(),
             to_block: "asm".into(),
@@ -305,6 +338,7 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "asm".into(),
             from_port: "out".into(),
             to_block: "dis".into(),
@@ -312,6 +346,7 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "dis".into(),
             from_port: "out_chassis".into(),
             to_block: "sink_c".into(),
@@ -319,6 +354,7 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "dis".into(),
             from_port: "out_sub".into(),
             to_block: "sink_s".into(),
@@ -359,6 +395,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -373,6 +411,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -387,6 +427,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -403,6 +445,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -419,6 +463,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -432,6 +478,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -442,16 +490,60 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
-        EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "q".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "q".into(), from_port: "out".into(), to_block: "sz".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "sz".into(), from_port: "out".into(), to_block: "load".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "load".into(), from_port: "out".into(), to_block: "inspect".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "inspect".into(), from_port: "out".into(), to_block: "rel".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "rel".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "src".into(),
+            from_port: "out".into(),
+            to_block: "q".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "q".into(),
+            from_port: "out".into(),
+            to_block: "sz".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "sz".into(),
+            from_port: "out".into(),
+            to_block: "load".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "load".into(),
+            from_port: "out".into(),
+            to_block: "inspect".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "inspect".into(),
+            from_port: "out".into(),
+            to_block: "rel".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "rel".into(),
+            from_port: "out".into(),
+            to_block: "sink".into(),
+            to_port: "in".into(),
+            active: true,
+        },
     ];
 
     let mut sim = Simulation::from_model(&model, 1).expect("valid");

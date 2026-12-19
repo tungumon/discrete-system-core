@@ -167,6 +167,8 @@ impl AppServiceBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -183,6 +185,8 @@ impl AppServiceBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ];
@@ -204,6 +208,8 @@ impl AppServiceBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             blocks.push(BlockSpec {
@@ -217,6 +223,8 @@ impl AppServiceBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("ingress_q", "out", "seize_thread", "in"));
@@ -264,6 +272,7 @@ impl AppServiceBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: pool_imports.into_iter().collect(),
             variables: Vec::new(),

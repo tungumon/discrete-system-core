@@ -14,6 +14,7 @@ use des_ir::{
 
 fn edge(from_block: &str, from_port: &str, to_block: &str, to_port: &str) -> EdgeSpec {
     EdgeSpec {
+        boundary_contract: None,
         from_block: from_block.to_string(),
         from_port: from_port.to_string(),
         to_block: to_block.to_string(),
@@ -119,6 +120,8 @@ impl HumanTaskBuilder {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         }];
 
@@ -139,6 +142,8 @@ impl HumanTaskBuilder {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         };
 
@@ -156,6 +161,8 @@ impl HumanTaskBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             blocks.push(proc_block);
@@ -170,6 +177,8 @@ impl HumanTaskBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("inbox", "out", "seize", "in"));
@@ -184,6 +193,7 @@ impl HumanTaskBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: pool_imports.into_iter().collect(),
             variables: Vec::new(),
@@ -295,6 +305,8 @@ impl ApprovalGateBuilder {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         }];
         let mut edges = Vec::new();
@@ -326,6 +338,8 @@ impl ApprovalGateBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             blocks.push(BlockSpec {
@@ -342,6 +356,8 @@ impl ApprovalGateBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             blocks.push(BlockSpec {
@@ -352,6 +368,8 @@ impl ApprovalGateBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("inbox", "out", "seize", "in"));
@@ -373,6 +391,8 @@ impl ApprovalGateBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             });
             edges.push(edge("inbox", "out", "review", "in"));
@@ -391,6 +411,8 @@ impl ApprovalGateBuilder {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         });
         blocks.push(BlockSpec {
@@ -405,6 +427,8 @@ impl ApprovalGateBuilder {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         });
 
@@ -413,6 +437,7 @@ impl ApprovalGateBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports,
             variables: Vec::new(),
@@ -480,6 +505,7 @@ impl BatchStepBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),
@@ -497,6 +523,8 @@ impl BatchStepBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -513,6 +541,8 @@ impl BatchStepBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -525,6 +555,8 @@ impl BatchStepBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
             ],
@@ -616,6 +648,7 @@ impl PriorityTriageBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),
@@ -636,6 +669,8 @@ impl PriorityTriageBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -650,6 +685,8 @@ impl PriorityTriageBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
                 BlockSpec {
@@ -664,6 +701,8 @@ impl PriorityTriageBuilder {
                     enabled: true,
                     layout: None,
                     description: None,
+                    domain: None,
+                    reality_binding: None,
                     code_ref: None,
                 },
             ],

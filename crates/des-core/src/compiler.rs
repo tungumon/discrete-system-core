@@ -28,6 +28,10 @@ pub struct ModuleEntry {
     pub description: Option<String>,
     /// Optional source-code reference from the composite `BlockSpec`.
     pub code_ref: Option<des_ir::CodeRef>,
+    /// Effective domain of this module instance.
+    pub domain: Option<des_ir::SystemDomain>,
+    /// Effective reality binding of this module instance.
+    pub reality_binding: Option<des_ir::RealityBinding>,
 }
 
 /// Immutable hierarchy metadata retained after flattening composites for scopes and KPI rollups.
@@ -51,7 +55,9 @@ impl ModuleTree {
                 child_modules: Vec::new(),
                 direct_blocks: Vec::new(),
                 description: None,
+                domain: None,
                 code_ref: None,
+                reality_binding: None,
             }],
             by_path,
         }
@@ -63,8 +69,8 @@ impl ModuleTree {
         parent: ModuleId,
         path: String,
         blueprint: String,
-        description: Option<String>,
-        code_ref: Option<des_ir::CodeRef>,
+        block: &BlockSpec,
+        domain: Option<des_ir::SystemDomain>,
     ) -> ModuleId {
         let id = ModuleId(self.entries.len() as u32);
         if let Some(p) = self.entries.get_mut(parent.0 as usize) {
@@ -78,8 +84,10 @@ impl ModuleTree {
             parent: Some(parent),
             child_modules: Vec::new(),
             direct_blocks: Vec::new(),
-            description,
-            code_ref,
+            description: block.description.clone(),
+            code_ref: block.code_ref.clone(),
+            reality_binding: block.effective_binding(),
+            domain,
         });
         id
     }
@@ -280,6 +288,7 @@ fn expand_scope(
         }
     };
 
+    let inherited_domain = env.module_tree.entries()[module.0 as usize].domain;
     for block in scope_blocks {
         let qid = qualify(&block.id);
         match &block.kind {
@@ -291,8 +300,8 @@ fn expand_scope(
                     module,
                     qid.clone(),
                     blueprint.clone(),
-                    block.description.clone(),
-                    block.code_ref.clone(),
+                    block,
+                    block.domain.or(bp.domain).or(inherited_domain),
                 );
 
                 for v in &bp.variables {
@@ -346,10 +355,12 @@ fn expand_scope(
             }
             _ => {
                 env.module_tree.add_block(module, qid.clone());
+                let mut spec = block.clone();
+                spec.domain = spec.domain.or(inherited_domain);
                 env.blocks.push(CompiledBlock {
                     path: qid,
                     module,
-                    spec: block.clone(),
+                    spec,
                 });
             }
         }
@@ -362,6 +373,7 @@ fn expand_scope(
             to_block: qualify(&edge.to_block),
             to_port: edge.to_port.clone(),
             active: edge.active,
+            boundary_contract: edge.boundary_contract.clone(),
         });
     }
 }
@@ -415,6 +427,7 @@ pub(crate) fn resolve_edges(
                     to_block: db.clone(),
                     to_port: dp.clone(),
                     active: edge.active,
+                    boundary_contract: edge.boundary_contract.clone(),
                 });
             }
         }

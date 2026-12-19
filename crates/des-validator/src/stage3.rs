@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use des_ir::{BlockKind, ModelIR};
+use des_ir::{BlockKind, DependencyExpr, ModelIR};
 
 use crate::diagnostic::{Diagnostic, DiagnosticCode, ValidationReport};
 use crate::stage1::{flatten_for_reachability, FlatBlock};
@@ -20,6 +20,15 @@ pub(crate) fn run_stage3(model: &ModelIR, report: &mut ValidationReport) {
     let (flat_blocks, flat_edges) = flatten_for_reachability(model);
     check_static_deadlocks(model, &flat_blocks, report);
     check_zero_time_cycles(&flat_blocks, &flat_edges, report);
+    let mut dependencies: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for rule in &model.dependencies {
+        rule.requires.visit(&mut |expr| {
+            if let DependencyExpr::StepCompleted { path } = expr {
+                dependencies.entry(&rule.target).or_default().push(path);
+            }
+        });
+    }
+    report_cycles(&dependencies, DiagnosticCode::DependencyCycle, report);
 }
 
 /// Resolves a pool reference to `(is_global, owner_module_path_or_root, pool_name)` and capacity.
@@ -82,7 +91,7 @@ fn check_zero_time_cycles(
 ) {
     let zero_time_nodes: BTreeSet<&str> = flat_blocks
         .iter()
-        .filter(|b| !matches!(b.spec.kind, BlockKind::Processor { .. } | BlockKind::TaktLine(_)))
+        .filter(|b| !b.spec.kind.has_timed_processing())
         .map(|b| b.path.as_str())
         .collect();
 
@@ -93,13 +102,34 @@ fn check_zero_time_cycles(
         }
     }
 
+    report_cycles(&adj, DiagnosticCode::ZeroTimeCycle, report);
+}
+
+fn report_cycles(
+    adj: &BTreeMap<&str, Vec<&str>>,
+    code: DiagnosticCode,
+    report: &mut ValidationReport,
+) {
     let mut state: BTreeMap<&str, u8> = BTreeMap::new(); // 0=unvisited, 1=visiting, 2=done
     let mut stack: Vec<&str> = Vec::new();
     let mut reported_cycles: BTreeSet<String> = BTreeSet::new();
 
-    for node in &zero_time_nodes {
+    for node in adj.keys() {
         if state.get(node).copied().unwrap_or(0) == 0 {
-            dfs_cycle(node, &adj, &mut state, &mut stack, &mut reported_cycles, report);
+            dfs_cycle(
+                node,
+                adj,
+                &mut state,
+                &mut stack,
+                &mut reported_cycles,
+                &mut |path, cycle| {
+                    report.push(Diagnostic::new(
+                        code,
+                        path,
+                        format!("{} {cycle}", code.summary()),
+                    ));
+                },
+            );
         }
     }
 }
@@ -110,7 +140,7 @@ fn dfs_cycle<'a>(
     state: &mut BTreeMap<&'a str, u8>,
     stack: &mut Vec<&'a str>,
     reported: &mut BTreeSet<String>,
-    report: &mut ValidationReport,
+    report: &mut impl FnMut(&str, &str),
 ) {
     state.insert(node, 1);
     stack.push(node);
@@ -130,11 +160,7 @@ fn dfs_cycle<'a>(
                             sorted.join("|")
                         };
                         if reported.insert(key) {
-                            report.push(Diagnostic::new(
-                                DiagnosticCode::ZeroTimeCycle,
-                                *next,
-                                format!("Zero-time feedback cycle detected: {cycle_desc}"),
-                            ));
+                            report(next, &cycle_desc);
                         }
                     }
                 }

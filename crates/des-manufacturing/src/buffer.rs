@@ -91,6 +91,7 @@ impl BufferBuilder {
 
         CompositeBlueprint {
             name: self.name,
+            domain: None,
             global_imports: Vec::new(),
             pool_imports: Vec::new(),
             variables: Vec::new(),
@@ -108,6 +109,8 @@ impl BufferBuilder {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             }],
             edges: Vec::new(),

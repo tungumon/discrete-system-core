@@ -21,6 +21,8 @@ fn base_model(name: &str) -> ModelIR {
         blueprints: BTreeMap::new(),
         blocks: vec![],
         edges: vec![],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -38,6 +40,7 @@ fn rejects_undeclared_global_variable_import_in_composite() {
         "CellA".to_string(),
         CompositeBlueprint {
             name: "CellA".to_string(),
+            domain: None,
             global_imports: vec![], // intentionally missing "factory_mode"
             pool_imports: vec![],
             variables: vec![],
@@ -58,6 +61,8 @@ fn rejects_undeclared_global_variable_import_in_composite() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             }],
             edges: vec![],
@@ -90,6 +95,8 @@ fn rejects_undeclared_global_variable_import_in_composite() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -102,6 +109,8 @@ fn rejects_undeclared_global_variable_import_in_composite() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -112,11 +121,14 @@ fn rejects_undeclared_global_variable_import_in_composite() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".to_string(),
             from_port: "out".to_string(),
             to_block: "cell_a".to_string(),
@@ -124,6 +136,7 @@ fn rejects_undeclared_global_variable_import_in_composite() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "cell_a".to_string(),
             from_port: "out".to_string(),
             to_block: "sink".to_string(),
@@ -183,6 +196,8 @@ fn rejects_expression_type_errors_entity_mismatch_and_bad_quantities() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -202,6 +217,8 @@ fn rejects_expression_type_errors_entity_mismatch_and_bad_quantities() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -212,11 +229,14 @@ fn rejects_expression_type_errors_entity_mismatch_and_bad_quantities() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".to_string(),
             from_port: "out".to_string(),
             to_block: "proc".to_string(),
@@ -224,6 +244,7 @@ fn rejects_expression_type_errors_entity_mismatch_and_bad_quantities() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "proc".to_string(),
             from_port: "out".to_string(),
             to_block: "sink".to_string(),
@@ -267,6 +288,8 @@ fn flags_unbalanced_seize_without_reachable_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -281,6 +304,8 @@ fn flags_unbalanced_seize_without_reachable_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -291,11 +316,14 @@ fn flags_unbalanced_seize_without_reachable_release() {
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     model.edges = vec![
         EdgeSpec {
+            boundary_contract: None,
             from_block: "src".to_string(),
             from_port: "out".to_string(),
             to_block: "sz".to_string(),
@@ -303,6 +331,7 @@ fn flags_unbalanced_seize_without_reachable_release() {
             active: true,
         },
         EdgeSpec {
+            boundary_contract: None,
             from_block: "sz".to_string(),
             from_port: "out".to_string(),
             to_block: "sink".to_string(),

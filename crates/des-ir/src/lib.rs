@@ -4,6 +4,8 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub mod availability;
+pub mod conformance;
+pub mod dependency;
 pub mod expr;
 pub mod ids;
 pub mod kpi;
@@ -15,6 +17,8 @@ pub mod verify;
 pub mod viz;
 
 pub use availability::*;
+pub use conformance::*;
+pub use dependency::*;
 pub use expr::*;
 pub use ids::*;
 pub use kpi::*;

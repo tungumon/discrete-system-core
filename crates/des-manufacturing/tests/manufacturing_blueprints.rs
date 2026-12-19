@@ -25,6 +25,8 @@ fn composite_block(id: &str, bp: &CompositeBlueprint) -> BlockSpec {
         enabled: true,
         layout: None,
         description: None,
+        domain: None,
+        reality_binding: None,
         code_ref: None,
     }
 }
@@ -106,6 +108,8 @@ fn ported_five_blueprints_validate_and_simulate() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("b1", &buf),
@@ -120,11 +124,14 @@ fn ported_five_blueprints_validate_and_simulate() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".to_string(),
                 from_port: "out".to_string(),
                 to_block: "b1".to_string(),
@@ -132,6 +139,7 @@ fn ported_five_blueprints_validate_and_simulate() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "b1".to_string(),
                 from_port: "out".to_string(),
                 to_block: "w1".to_string(),
@@ -139,6 +147,7 @@ fn ported_five_blueprints_validate_and_simulate() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "w1".to_string(),
                 from_port: "out".to_string(),
                 to_block: "q1".to_string(),
@@ -146,6 +155,7 @@ fn ported_five_blueprints_validate_and_simulate() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "q1".to_string(),
                 from_port: "pass".to_string(),
                 to_block: "a1".to_string(),
@@ -153,6 +163,7 @@ fn ported_five_blueprints_validate_and_simulate() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "a1".to_string(),
                 from_port: "out".to_string(),
                 to_block: "sink".to_string(),
@@ -160,6 +171,8 @@ fn ported_five_blueprints_validate_and_simulate() {
                 active: true,
             },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -213,6 +226,8 @@ fn parallel_station_scales_throughput_across_lanes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("cnc", &ps),
@@ -224,11 +239,14 @@ fn parallel_station_scales_throughput_across_lanes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".to_string(),
                 from_port: "out".to_string(),
                 to_block: "cnc".to_string(),
@@ -236,6 +254,7 @@ fn parallel_station_scales_throughput_across_lanes() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "cnc".to_string(),
                 from_port: "out".to_string(),
                 to_block: "sink".to_string(),
@@ -243,6 +262,8 @@ fn parallel_station_scales_throughput_across_lanes() {
                 active: true,
             },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -335,6 +356,8 @@ fn takt_line_builder_with_pert_graph_simulates_end_to_end() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             composite_block("line", &takt_bp),
@@ -346,11 +369,14 @@ fn takt_line_builder_with_pert_graph_simulates_end_to_end() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "src".to_string(),
                 from_port: "out".to_string(),
                 to_block: "line".to_string(),
@@ -358,6 +384,7 @@ fn takt_line_builder_with_pert_graph_simulates_end_to_end() {
                 active: true,
             },
             EdgeSpec {
+                boundary_contract: None,
                 from_block: "line".to_string(),
                 from_port: "out".to_string(),
                 to_block: "sink".to_string(),
@@ -365,6 +392,8 @@ fn takt_line_builder_with_pert_graph_simulates_end_to_end() {
                 active: true,
             },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 

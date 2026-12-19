@@ -35,6 +35,8 @@ fn make_single_proc_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -49,6 +51,8 @@ fn make_single_proc_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -73,6 +77,8 @@ fn make_single_proc_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
         BlockSpec {
@@ -83,13 +89,36 @@ fn make_single_proc_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         },
     ];
     let mut edges = vec![
-        EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "q".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "q".into(), from_port: "out".into(), to_block: "proc".into(), to_port: "in".into(), active: true },
-        EdgeSpec { from_block: "proc".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "src".into(),
+            from_port: "out".into(),
+            to_block: "q".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "q".into(),
+            from_port: "out".into(),
+            to_block: "proc".into(),
+            to_port: "in".into(),
+            active: true,
+        },
+        EdgeSpec {
+            boundary_contract: None,
+            from_block: "proc".into(),
+            from_port: "out".into(),
+            to_block: "sink".into(),
+            to_port: "in".into(),
+            active: true,
+        },
     ];
     if with_exception_sink {
         blocks.push(BlockSpec {
@@ -100,9 +129,12 @@ fn make_single_proc_model(
             enabled: true,
             layout: None,
             description: None,
+            domain: None,
+            reality_binding: None,
             code_ref: None,
         });
         edges.push(EdgeSpec {
+            boundary_contract: None,
             from_block: "proc".into(),
             from_port: "exception".into(),
             to_block: "exc_sink".into(),
@@ -121,6 +153,8 @@ fn make_single_proc_model(
         blueprints: BTreeMap::new(),
         blocks,
         edges,
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     }
 }
@@ -168,6 +202,8 @@ fn finish_current_defers_off_shift_until_active_job_completes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -184,6 +220,8 @@ fn finish_current_defers_off_shift_until_active_job_completes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -194,13 +232,31 @@ fn finish_current_defers_off_shift_until_active_job_completes() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
-            EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "proc".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "proc".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "src".into(),
+                from_port: "out".into(),
+                to_block: "proc".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "proc".into(),
+                from_port: "out".into(),
+                to_block: "sink".into(),
+                to_port: "in".into(),
+                active: true,
+            },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
@@ -248,6 +304,8 @@ fn abort_and_requeue_restarts_entity_after_recovery() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -264,6 +322,8 @@ fn abort_and_requeue_restarts_entity_after_recovery() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -274,13 +334,31 @@ fn abort_and_requeue_restarts_entity_after_recovery() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
-            EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "proc".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "proc".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "src".into(),
+                from_port: "out".into(),
+                to_block: "proc".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "proc".into(),
+                from_port: "out".into(),
+                to_block: "sink".into(),
+                to_port: "in".into(),
+                active: true,
+            },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
     let mut sim = Simulation::from_model(&model, 1).expect("valid");

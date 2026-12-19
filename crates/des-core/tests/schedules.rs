@@ -151,6 +151,8 @@ fn simulation_applies_schedule_and_pool_capacity_curve_without_polling() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -167,6 +169,8 @@ fn simulation_applies_schedule_and_pool_capacity_curve_without_polling() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
             BlockSpec {
@@ -177,13 +181,31 @@ fn simulation_applies_schedule_and_pool_capacity_curve_without_polling() {
                 enabled: true,
                 layout: None,
                 description: None,
+                domain: None,
+                reality_binding: None,
                 code_ref: None,
             },
         ],
         edges: vec![
-            EdgeSpec { from_block: "src".into(), from_port: "out".into(), to_block: "proc".into(), to_port: "in".into(), active: true },
-            EdgeSpec { from_block: "proc".into(), from_port: "out".into(), to_block: "sink".into(), to_port: "in".into(), active: true },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "src".into(),
+                from_port: "out".into(),
+                to_block: "proc".into(),
+                to_port: "in".into(),
+                active: true,
+            },
+            EdgeSpec {
+                boundary_contract: None,
+                from_block: "proc".into(),
+                from_port: "out".into(),
+                to_block: "sink".into(),
+                to_port: "in".into(),
+                active: true,
+            },
         ],
+        dependencies: Vec::new(),
+        signal_contracts: Default::default(),
         scheduled_commands: vec![],
     };
 
