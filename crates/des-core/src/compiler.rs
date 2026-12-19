@@ -24,6 +24,10 @@ pub struct ModuleEntry {
     pub child_modules: Vec<String>,
     /// Direct primitive block paths owned by this module.
     pub direct_blocks: Vec<String>,
+    /// Optional human-readable description from the composite `BlockSpec`.
+    pub description: Option<String>,
+    /// Optional source-code reference from the composite `BlockSpec`.
+    pub code_ref: Option<des_ir::CodeRef>,
 }
 
 /// Immutable hierarchy metadata retained after flattening composites for scopes and KPI rollups.
@@ -46,6 +50,8 @@ impl ModuleTree {
                 parent: None,
                 child_modules: Vec::new(),
                 direct_blocks: Vec::new(),
+                description: None,
+                code_ref: None,
             }],
             by_path,
         }
@@ -57,6 +63,8 @@ impl ModuleTree {
         parent: ModuleId,
         path: String,
         blueprint: String,
+        description: Option<String>,
+        code_ref: Option<des_ir::CodeRef>,
     ) -> ModuleId {
         let id = ModuleId(self.entries.len() as u32);
         if let Some(p) = self.entries.get_mut(parent.0 as usize) {
@@ -70,6 +78,8 @@ impl ModuleTree {
             parent: Some(parent),
             child_modules: Vec::new(),
             direct_blocks: Vec::new(),
+            description,
+            code_ref,
         });
         id
     }
@@ -277,9 +287,13 @@ fn expand_scope(
                 let Some(bp) = env.model.blueprints.get(blueprint) else {
                     continue;
                 };
-                let child_mod = env
-                    .module_tree
-                    .add_module(module, qid.clone(), blueprint.clone());
+                let child_mod = env.module_tree.add_module(
+                    module,
+                    qid.clone(),
+                    blueprint.clone(),
+                    block.description.clone(),
+                    block.code_ref.clone(),
+                );
 
                 for v in &bp.variables {
                     env.vars.define_local(child_mod, &v.name, v.initial.clone());

@@ -129,6 +129,8 @@ impl StreamProcessorBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "batcher".to_string(),
@@ -140,6 +142,8 @@ impl StreamProcessorBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "compute".to_string(),
@@ -154,6 +158,8 @@ impl StreamProcessorBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "unpack".to_string(),
@@ -164,6 +170,8 @@ impl StreamProcessorBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![

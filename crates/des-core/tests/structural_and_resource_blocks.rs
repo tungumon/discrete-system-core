@@ -51,6 +51,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "src_box".into(),
@@ -65,6 +67,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "kit".into(),
@@ -80,6 +84,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "transit".into(),
@@ -94,6 +100,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "unpack".into(),
@@ -104,6 +112,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".into(),
@@ -112,6 +122,8 @@ fn combiner_container_kitting_and_splitter_unpack_preserves_attributes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -187,6 +199,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "wheels".into(),
@@ -201,6 +215,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "asm".into(),
@@ -219,6 +235,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "dis".into(),
@@ -247,6 +265,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink_c".into(),
@@ -255,6 +275,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink_s".into(),
@@ -263,6 +285,8 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -334,6 +358,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q".into(),
@@ -346,6 +372,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sz".into(),
@@ -358,6 +386,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "load".into(),
@@ -372,6 +402,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "inspect".into(),
@@ -386,6 +418,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "rel".into(),
@@ -397,6 +431,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".into(),
@@ -405,6 +441,8 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![

@@ -146,6 +146,8 @@ impl WorkstationBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "proc".to_string(),
@@ -160,6 +162,8 @@ impl WorkstationBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ];
 
@@ -184,6 +188,8 @@ impl WorkstationBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             blocks.push(BlockSpec {
                 id: "release_op".to_string(),
@@ -195,6 +201,8 @@ impl WorkstationBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("q", "out", "seize_op", "in"));
             edges.push(edge("seize_op", "out", "proc", "in"));

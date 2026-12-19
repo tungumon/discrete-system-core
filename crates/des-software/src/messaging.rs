@@ -167,6 +167,8 @@ impl MessageBrokerBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "consumers".to_string(),
@@ -220,6 +222,8 @@ impl MessageBrokerBuilder {
                     },
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "ack_q".to_string(),
@@ -232,6 +236,8 @@ impl MessageBrokerBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "dlq_q".to_string(),
@@ -244,6 +250,8 @@ impl MessageBrokerBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![

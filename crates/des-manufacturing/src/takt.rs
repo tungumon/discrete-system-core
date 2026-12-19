@@ -252,6 +252,8 @@ impl TaktLineBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             }],
             edges: Vec::new(),
             external_ports,

@@ -24,6 +24,8 @@ fn composite_block(id: &str, bp: &CompositeBlueprint) -> BlockSpec {
         hooks: BlockHooks::default(),
         enabled: true,
         layout: None,
+        description: None,
+        code_ref: None,
     }
 }
 
@@ -88,6 +90,8 @@ fn core_web_stack_service_lb_cache_ratelimiter_circuitbreaker_and_db() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("rl", &rl),
             composite_block("cb", &cb),
@@ -103,6 +107,8 @@ fn core_web_stack_service_lb_cache_ratelimiter_circuitbreaker_and_db() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -166,6 +172,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("gw", &gw),
             BlockSpec {
@@ -187,6 +195,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 },
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "price_svc".to_string(),
@@ -207,6 +217,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 },
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("broker", &broker),
             BlockSpec {
@@ -216,6 +228,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "dlq_sink".to_string(),
@@ -224,6 +238,8 @@ fn api_gateway_scatter_gather_and_message_broker_dlq() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -286,6 +302,8 @@ fn stream_processor_micro_batches_and_preserves_attributes() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("stream", &sp),
             BlockSpec {
@@ -295,6 +313,8 @@ fn stream_processor_micro_batches_and_preserves_attributes() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -373,6 +393,8 @@ fn gpu_cluster_and_two_phase_llm_inference_engine_with_ttft_decode_and_timeout()
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("llm", &llm),
             composite_block("gpu", &gpu),
@@ -383,6 +405,8 @@ fn gpu_cluster_and_two_phase_llm_inference_engine_with_ttft_decode_and_timeout()
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "timeout_sink".to_string(),
@@ -391,6 +415,8 @@ fn gpu_cluster_and_two_phase_llm_inference_engine_with_ttft_decode_and_timeout()
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

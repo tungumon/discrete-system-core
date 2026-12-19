@@ -45,6 +45,8 @@ fn rejects_dangling_required_combiner_input_with_actionable_diagnostic() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "comb".to_string(),
@@ -60,6 +62,8 @@ fn rejects_dangling_required_combiner_input_with_actionable_diagnostic() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".to_string(),
@@ -68,6 +72,8 @@ fn rejects_dangling_required_combiner_input_with_actionable_diagnostic() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -111,6 +117,8 @@ fn reports_multiple_structural_errors_together() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "dup".to_string(),
@@ -119,6 +127,8 @@ fn reports_multiple_structural_errors_together() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![EdgeSpec {
@@ -165,6 +175,8 @@ fn rejects_wrong_edge_direction_and_invalid_blueprint_mapping() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "b".to_string(),
@@ -173,6 +185,8 @@ fn rejects_wrong_edge_direction_and_invalid_blueprint_mapping() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![EdgeSpec {
@@ -205,6 +219,8 @@ fn warns_on_unreachable_and_dead_end_blocks() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q_dead".to_string(),
@@ -217,6 +233,8 @@ fn warns_on_unreachable_and_dead_end_blocks() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "orphan".to_string(),
@@ -225,6 +243,8 @@ fn warns_on_unreachable_and_dead_end_blocks() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![EdgeSpec {

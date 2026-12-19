@@ -20,7 +20,9 @@ export const App: React.FC<AppProps> = ({
   initialReport = null,
 }) => {
   const [bundle, setBundle] = useState<VizBundle | null>(initialBundle);
-  const [report, setReport] = useState<VerificationReport | null>(initialReport);
+  const [report, setReport] = useState<VerificationReport | null>(
+    initialReport ?? initialBundle?.verification ?? null
+  );
   const [urlError, setUrlError] = useState<string | null>(null);
   const [currentTick, setCurrentTick] = useState(initialBundle?.scope.start_tick ?? 0);
   const [currentModule, setCurrentModule] = useState("root");
@@ -31,27 +33,38 @@ export const App: React.FC<AppProps> = ({
     const params = new URLSearchParams(window.location.search);
     const bundleUrl = params.get("bundle");
     const reportUrl = params.get("report");
+    const watchMode = params.get("watch") === "1" || params.get("watch") === "true";
 
-    if (!bundle && bundleUrl) {
-      setUrlError(null);
-      fetch(bundleUrl)
+    const loadBundleFromUrl = (url: string, resetView: boolean) => {
+      fetch(url, { cache: "no-store" })
         .then((res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${bundleUrl}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
           return res.json();
         })
         .then((data) => {
           const valid = validateBundle(data);
+          setUrlError(null);
           setBundle(valid);
-          setCurrentTick(valid.scope.start_tick);
-          setCurrentModule("root");
+          if (valid.verification) {
+            setReport(validateVerificationReport(valid.verification));
+          }
+          if (resetView) {
+            setCurrentTick(valid.scope.start_tick);
+            setCurrentModule("root");
+          }
         })
         .catch((err) => {
           setUrlError(err instanceof Error ? err.message : String(err));
         });
+    };
+
+    if (!bundle && bundleUrl) {
+      setUrlError(null);
+      loadBundleFromUrl(bundleUrl, true);
     }
 
     if (!report && reportUrl) {
-      fetch(reportUrl)
+      fetch(reportUrl, { cache: "no-store" })
         .then((res) => {
           if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${reportUrl}`);
           return res.json();
@@ -63,11 +76,22 @@ export const App: React.FC<AppProps> = ({
           setUrlError(err instanceof Error ? err.message : String(err));
         });
     }
+
+    if (watchMode && bundleUrl) {
+      const timer = window.setInterval(() => {
+        loadBundleFromUrl(bundleUrl, false);
+      }, 1500);
+      return () => window.clearInterval(timer);
+    }
+    return undefined;
   }, [bundle, report]);
 
   const handleLoad = (next: VizBundle) => {
     setUrlError(null);
     setBundle(next);
+    if (next.verification) {
+      setReport(validateVerificationReport(next.verification));
+    }
     setCurrentTick(next.scope.start_tick);
     setCurrentModule("root");
     setSelectedId(null);

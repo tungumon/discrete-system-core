@@ -106,6 +106,8 @@ impl CacheLayerBuilder {
                     },
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "hit_q".to_string(),
@@ -118,6 +120,8 @@ impl CacheLayerBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "miss_q".to_string(),
@@ -130,6 +134,8 @@ impl CacheLayerBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![
@@ -284,6 +290,8 @@ impl DatabaseBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "seize_conn".to_string(),
@@ -296,6 +304,8 @@ impl DatabaseBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "db_io".to_string(),
@@ -310,6 +320,8 @@ impl DatabaseBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "rel_conn".to_string(),
@@ -321,6 +333,8 @@ impl DatabaseBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![
@@ -425,6 +439,8 @@ impl ReplicatedDatabaseBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "primary".to_string(),
@@ -439,6 +455,8 @@ impl ReplicatedDatabaseBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "read_lb".to_string(),
@@ -454,6 +472,8 @@ impl ReplicatedDatabaseBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "merge_q".to_string(),
@@ -466,6 +486,8 @@ impl ReplicatedDatabaseBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ];
 
@@ -490,6 +512,8 @@ impl ReplicatedDatabaseBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("read_lb", "out", &rid, "in"));
             edges.push(edge(&rid, "out", "merge_q", "in"));

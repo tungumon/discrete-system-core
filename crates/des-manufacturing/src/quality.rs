@@ -123,6 +123,8 @@ impl QualityGateBuilder {
                     },
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "pass_q".to_string(),
@@ -135,6 +137,8 @@ impl QualityGateBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "rework_q".to_string(),
@@ -147,6 +151,8 @@ impl QualityGateBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![

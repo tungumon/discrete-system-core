@@ -4,17 +4,20 @@
 #![deny(missing_docs)]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+mod mermaid;
+pub use mermaid::render_mermaid_diagram;
+
 use std::collections::BTreeMap;
 
 use des_core::entity::EntitySnapshot;
-use des_core::Simulation;
+use des_core::{Simulation, VizConfig};
 use des_ir::{
-    AllKpisSnapshot, BlockKind, BottleneckFinding, BottleneckKind, ComparisonOp, Expr,
+    AllKpisSnapshot, BinaryOp, BlockKind, BottleneckFinding, BottleneckKind, ComparisonOp, Expr,
     LeadTimeSummary, ModelIR, ParameterSweepReport, ReplicationRule, Requirement,
     RequirementMetric, RequirementResult, RequirementSeverity, RequirementStatus,
     RequirementTarget, RequirementsSpec, ScenarioComparisonReport, ScenarioOutcome,
-    SweepPointOutcome, SweepTarget, Tick, Value, VerificationReport, VerificationStatus,
-    VerificationSummary,
+    SweepPointOutcome, SweepTarget, Tick, UnaryOp, Value, VerificationReport, VerificationStatus,
+    VerificationSummary, VizBundle,
 };
 use des_validator::validate_model;
 
@@ -101,6 +104,7 @@ struct SeedSample {
     kpis: AllKpisSnapshot,
     sinks: BTreeMap<String, Vec<EntitySnapshot>>,
     all_exited: Vec<EntitySnapshot>,
+    sink_invariants: BTreeMap<(String, String), Option<f64>>,
     elapsed_ticks: u64,
 }
 
@@ -110,42 +114,82 @@ pub fn verify_requirements(
     spec: &RequirementsSpec,
     config: &VerificationConfig,
 ) -> VerificationReport {
+    verify_requirements_inner(model, spec, config, None).0
+}
+
+/// Validates, simulates, and verifies `model` against `spec`, also recording a Level 2
+/// [`VizBundle`] on the first deterministic seed with the full [`VerificationReport`]
+/// embedded in `bundle.verification`.
+pub fn verify_requirements_with_viz(
+    model: &ModelIR,
+    spec: &RequirementsSpec,
+    config: &VerificationConfig,
+    keyframe_interval: u64,
+) -> (VerificationReport, Option<VizBundle>) {
+    let viz_cfg = VizConfig {
+        keyframe_interval: keyframe_interval.max(1),
+        start_tick: None,
+        end_tick: None,
+        module_prefix: None,
+    };
+    verify_requirements_inner(model, spec, config, Some(viz_cfg))
+}
+
+fn verify_requirements_inner(
+    model: &ModelIR,
+    spec: &RequirementsSpec,
+    config: &VerificationConfig,
+    viz_config: Option<VizConfig>,
+) -> (VerificationReport, Option<VizBundle>) {
     let seeds = config.effective_seeds();
     let warmup = config.effective_warmup();
 
     let static_report = validate_model(model);
-    let static_diagnostics = static_report
+    let mut static_diagnostics = static_report
         .diagnostics
         .iter()
         .filter_map(|d| serde_json::to_value(d).ok())
         .collect::<Vec<_>>();
 
-    if !static_report.is_valid() {
-        return VerificationReport {
-            model_name: model.name.clone(),
-            spec_name: spec.name.clone(),
-            overall_status: VerificationStatus::StaticError,
-            static_valid: false,
-            static_diagnostics,
-            stop_tick: config.stop_tick,
-            warmup_tick: warmup,
-            seeds,
-            summary: VerificationSummary::default(),
-            results: Vec::new(),
-            lead_time_summary: None,
-            bottlenecks: Vec::new(),
-        };
+    let mut invariants: Vec<(String, String, Expr)> = Vec::new();
+    let mut invariant_errors = false;
+    for req in &spec.requirements {
+        if let RequirementMetric::SinkAttrInvariant { predicate } = &req.metric {
+            match &req.target {
+                RequirementTarget::Sink { path } => {
+                    if let Err(msg) = validate_bool_predicate(predicate) {
+                        invariant_errors = true;
+                        static_diagnostics.push(serde_json::json!({
+                            "code": "INVALID_INVARIANT_PREDICATE",
+                            "severity": "error",
+                            "location": format!("requirement:{}", req.id),
+                            "message": msg,
+                        }));
+                    } else {
+                        invariants.push((path.clone(), req.id.clone(), predicate.clone()));
+                    }
+                }
+                _ => {
+                    invariant_errors = true;
+                    static_diagnostics.push(serde_json::json!({
+                        "code": "INVALID_INVARIANT_TARGET",
+                        "severity": "error",
+                        "location": format!("requirement:{}", req.id),
+                        "message": "SinkAttrInvariant requires target.kind == 'sink'.",
+                    }));
+                }
+            }
+        }
     }
 
-    let samples = match run_samples(model, config.stop_tick, warmup, &seeds) {
-        Ok(s) => s,
-        Err(diags) => {
-            return VerificationReport {
+    if !static_report.is_valid() || invariant_errors {
+        return (
+            VerificationReport {
                 model_name: model.name.clone(),
                 spec_name: spec.name.clone(),
                 overall_status: VerificationStatus::StaticError,
                 static_valid: false,
-                static_diagnostics: diags,
+                static_diagnostics,
                 stop_tick: config.stop_tick,
                 warmup_tick: warmup,
                 seeds,
@@ -153,9 +197,34 @@ pub fn verify_requirements(
                 results: Vec::new(),
                 lead_time_summary: None,
                 bottlenecks: Vec::new(),
-            };
-        }
-    };
+            },
+            None,
+        );
+    }
+
+    let (samples, mut bundle) =
+        match run_samples(model, config.stop_tick, warmup, &seeds, &invariants, viz_config) {
+            Ok(s) => s,
+            Err(diags) => {
+                return (
+                    VerificationReport {
+                        model_name: model.name.clone(),
+                        spec_name: spec.name.clone(),
+                        overall_status: VerificationStatus::StaticError,
+                        static_valid: false,
+                        static_diagnostics: diags,
+                        stop_tick: config.stop_tick,
+                        warmup_tick: warmup,
+                        seeds,
+                        summary: VerificationSummary::default(),
+                        results: Vec::new(),
+                        lead_time_summary: None,
+                        bottlenecks: Vec::new(),
+                    },
+                    None,
+                );
+            }
+        };
 
     let results: Vec<RequirementResult> = spec
         .requirements
@@ -185,7 +254,7 @@ pub fn verify_requirements(
     let lead_time_summary = Some(compute_lead_time_summary(&samples));
     let bottlenecks = rank_bottlenecks(&samples, config.max_bottlenecks.max(1));
 
-    VerificationReport {
+    let report = VerificationReport {
         model_name: model.name.clone(),
         spec_name: spec.name.clone(),
         overall_status,
@@ -198,6 +267,62 @@ pub fn verify_requirements(
         results,
         lead_time_summary,
         bottlenecks,
+    };
+
+    if let Some(b) = bundle.as_mut() {
+        b.verification = Some(report.clone());
+    }
+
+    (report, bundle)
+}
+
+fn validate_bool_predicate(expr: &Expr) -> Result<(), String> {
+    match expr {
+        Expr::Lit {
+            value: Value::Bool(_),
+        } => Ok(()),
+        Expr::Lit { value: other } => Err(format!(
+            "SinkAttrInvariant predicate must evaluate to Bool, found literal {other:?}."
+        )),
+        Expr::Unary {
+            unary_op: UnaryOp::Not,
+            expr: inner,
+        } => validate_bool_predicate(inner),
+        Expr::Unary { unary_op, .. } => Err(format!(
+            "SinkAttrInvariant predicate cannot have top-level non-boolean unary op {unary_op:?}."
+        )),
+        Expr::Binary {
+            binary_op,
+            left,
+            right,
+        } => match binary_op {
+            BinaryOp::And | BinaryOp::Or => {
+                validate_bool_predicate(left)?;
+                validate_bool_predicate(right)
+            }
+            BinaryOp::Eq
+            | BinaryOp::Ne
+            | BinaryOp::Lt
+            | BinaryOp::Le
+            | BinaryOp::Gt
+            | BinaryOp::Ge => Ok(()),
+            _ => Err(format!(
+                "SinkAttrInvariant predicate must evaluate to Bool, found arithmetic op {binary_op:?}."
+            )),
+        },
+        Expr::If {
+            cond,
+            then_expr,
+            else_expr,
+        } => {
+            validate_bool_predicate(cond)?;
+            validate_bool_predicate(then_expr)?;
+            validate_bool_predicate(else_expr)
+        }
+        Expr::EntityAttr { .. } | Expr::Var { .. } => Ok(()),
+        other => Err(format!(
+            "SinkAttrInvariant predicate must evaluate to Bool, found {other:?}."
+        )),
     }
 }
 
@@ -444,9 +569,12 @@ fn run_samples(
     stop_tick: u64,
     warmup: Option<u64>,
     seeds: &[u64],
-) -> Result<Vec<SeedSample>, Vec<serde_json::Value>> {
+    invariants: &[(String, String, Expr)],
+    viz_config: Option<VizConfig>,
+) -> Result<(Vec<SeedSample>, Option<VizBundle>), Vec<serde_json::Value>> {
     let mut samples = Vec::with_capacity(seeds.len());
-    for &seed in seeds {
+    let mut recorded_bundle: Option<VizBundle> = None;
+    for (idx, &seed) in seeds.iter().enumerate() {
         let mut sim = Simulation::from_model(model, seed).map_err(|rep| {
             rep.diagnostics
                 .iter()
@@ -454,11 +582,24 @@ fn run_samples(
                 .collect::<Vec<_>>()
         })?;
 
+        for (sink_path, req_id, pred) in invariants {
+            sim.register_sink_invariant(sink_path.clone(), req_id.clone(), pred.clone());
+        }
+        if idx == 0 {
+            if let Some(vc) = viz_config.clone() {
+                sim.enable_viz_recording(vc);
+            }
+        }
+
         if let Some(w) = warmup {
             sim.run_until(Tick(w));
             sim.reset_stats(Tick(w));
         }
         sim.run_until(Tick(stop_tick));
+
+        if idx == 0 && viz_config.is_some() {
+            recorded_bundle = sim.export_viz_bundle();
+        }
 
         let kpis = sim.all_kpis();
         let min_exit_tick = warmup.unwrap_or(0);
@@ -474,21 +615,27 @@ fn run_samples(
                 sinks.insert(path, filtered);
             }
         }
+        let mut sink_invariants = BTreeMap::new();
+        for (sink_path, req_id, _) in invariants {
+            let ratio = sim.sink_invariant_ratio(sink_path, req_id);
+            sink_invariants.insert((sink_path.clone(), req_id.clone()), ratio);
+        }
         let elapsed_ticks = stop_tick.saturating_sub(min_exit_tick);
         samples.push(SeedSample {
             kpis,
             sinks,
             all_exited,
+            sink_invariants,
             elapsed_ticks,
         });
     }
-    Ok(samples)
+    Ok((samples, recorded_bundle))
 }
 
 fn evaluate_requirement(req: &Requirement, samples: &[SeedSample]) -> RequirementResult {
     let mut values = Vec::with_capacity(samples.len());
     for s in samples {
-        if let Some(v) = extract_metric(s, &req.target, req.metric) {
+        if let Some(v) = extract_metric(s, &req.id, &req.target, &req.metric) {
             values.push(v);
         }
     }
@@ -625,12 +772,20 @@ fn op_symbol(op: ComparisonOp) -> &'static str {
 
 fn extract_metric(
     sample: &SeedSample,
+    req_id: &str,
     target: &RequirementTarget,
-    metric: RequirementMetric,
+    metric: &RequirementMetric,
 ) -> Option<f64> {
     match target {
         RequirementTarget::System => extract_system_metric(sample, metric),
         RequirementTarget::Sink { path } => {
+            if matches!(metric, RequirementMetric::SinkAttrInvariant { .. }) {
+                return sample
+                    .sink_invariants
+                    .get(&(path.clone(), req_id.to_string()))
+                    .copied()
+                    .flatten();
+            }
             let entities = sample.sinks.get(path)?;
             extract_entity_slice_metric(entities, sample.elapsed_ticks, metric)
         }
@@ -704,7 +859,7 @@ fn extract_metric(
     }
 }
 
-fn extract_system_metric(sample: &SeedSample, metric: RequirementMetric) -> Option<f64> {
+fn extract_system_metric(sample: &SeedSample, metric: &RequirementMetric) -> Option<f64> {
     match metric {
         RequirementMetric::LeadTimeAvg
         | RequirementMetric::LeadTimeP50
@@ -751,7 +906,7 @@ fn extract_system_metric(sample: &SeedSample, metric: RequirementMetric) -> Opti
 fn extract_entity_slice_metric(
     entities: &[EntitySnapshot],
     elapsed_ticks: u64,
-    metric: RequirementMetric,
+    metric: &RequirementMetric,
 ) -> Option<f64> {
     match metric {
         RequirementMetric::Exits => return Some(entities.len() as f64),
@@ -816,25 +971,25 @@ fn compute_lead_time_summary(samples: &[SeedSample]) -> LeadTimeSummary {
     let mut makespans = Vec::new();
 
     for s in samples {
-        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, RequirementMetric::LeadTimeAvg) {
+        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, &RequirementMetric::LeadTimeAvg) {
             avgs.push(v);
         }
-        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, RequirementMetric::LeadTimeP50) {
+        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, &RequirementMetric::LeadTimeP50) {
             p50s.push(v);
         }
-        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, RequirementMetric::LeadTimeP95) {
+        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, &RequirementMetric::LeadTimeP95) {
             p95s.push(v);
         }
         if let Some(m) = s.all_exited.iter().map(EntitySnapshot::total_lead_time).max() {
             max_lt = Some(max_lt.map_or(m, |cur| cur.max(m)));
         }
-        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, RequirementMetric::ValueAddRatio) {
+        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, &RequirementMetric::ValueAddRatio) {
             va_ratios.push(v);
         }
-        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, RequirementMetric::WaitRatio) {
+        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, &RequirementMetric::WaitRatio) {
             wait_ratios.push(v);
         }
-        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, RequirementMetric::BlockedTimeRatio) {
+        if let Some(v) = extract_entity_slice_metric(&s.all_exited, s.elapsed_ticks, &RequirementMetric::BlockedTimeRatio) {
             blk_ratios.push(v);
         }
         if !s.all_exited.is_empty() {
@@ -1343,5 +1498,84 @@ mod tests {
         assert_eq!(sweep.points[1].overall_status, VerificationStatus::Pass);
         assert_eq!(sweep.min_passing_value, Some(2));
         assert_eq!(sweep.first_passing_value, Some(2));
+    }
+
+    #[test]
+    fn sink_attr_invariant_verifies_pass_fail_and_rejects_non_bool_predicate() {
+        let mut model = build_manufacturing_line(10, 2);
+        for b in &mut model.blocks {
+            if let BlockKind::Source { initial_attrs, .. } = &mut b.kind {
+                initial_attrs.insert("verified".to_string(), Expr::lit_bool(true));
+            }
+            if b.id == "mach1" {
+                b.code_ref = Some(des_ir::CodeRef {
+                    file: Some("src/pipeline.rs".to_string()),
+                    symbol: Some("step_one".to_string()),
+                    route_or_event: None,
+                    notes: None,
+                });
+            }
+        }
+
+        let pass_spec = RequirementsSpec {
+            name: "inv_pass".to_string(),
+            description: None,
+            requirements: vec![Requirement {
+                id: "REQ-INV-OK".to_string(),
+                description: "All entities at sink must be verified".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "sink".to_string(),
+                },
+                metric: RequirementMetric::SinkAttrInvariant {
+                    predicate: Expr::binary(
+                        BinaryOp::Eq,
+                        Expr::entity_attr("verified"),
+                        Expr::lit_bool(true),
+                    ),
+                },
+                op: ComparisonOp::Gte,
+                target_value: 1.0,
+                tolerance: None,
+                replication: ReplicationRule::AllSeeds,
+                severity: RequirementSeverity::Must,
+            }],
+        };
+
+        let cfg = VerificationConfig::multi_seed(200, 2);
+        let (rep, bundle_opt) = verify_requirements_with_viz(&model, &pass_spec, &cfg, 50);
+        assert_eq!(rep.overall_status, VerificationStatus::Pass);
+        assert_eq!(rep.results[0].observed_mean, Some(1.0));
+        let bundle = bundle_opt.expect("viz bundle recorded");
+        assert_eq!(bundle.verification, Some(rep.clone()));
+
+        let m1 = render_mermaid_diagram(&model, Some(&rep), true);
+        let m2 = render_mermaid_diagram(&model, Some(&rep), true);
+        assert_eq!(m1, m2, "Mermaid output must be byte-for-byte deterministic");
+        assert!(m1.contains("flowchart LR"));
+        assert!(m1.contains("src/pipeline.rs::step_one"));
+
+        // Non-boolean predicate must fail statically with a diagnostic.
+        let bad_spec = RequirementsSpec {
+            name: "inv_bad_type".to_string(),
+            description: None,
+            requirements: vec![Requirement {
+                id: "REQ-INV-BAD".to_string(),
+                description: "Non-boolean predicate".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "sink".to_string(),
+                },
+                metric: RequirementMetric::SinkAttrInvariant {
+                    predicate: Expr::lit_int(42),
+                },
+                op: ComparisonOp::Gte,
+                target_value: 1.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            }],
+        };
+        let bad_rep = verify_requirements(&model, &bad_spec, &cfg);
+        assert_eq!(bad_rep.overall_status, VerificationStatus::StaticError);
+        assert!(!bad_rep.static_valid);
     }
 }

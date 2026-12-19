@@ -29,6 +29,8 @@ fn build_scoped_model() -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "p".into(),
@@ -43,6 +45,8 @@ fn build_scoped_model() -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
@@ -90,6 +94,8 @@ fn build_scoped_model() -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: Some(des_ir::LayoutHint { x: 0.0, y: 0.0 }),
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "ws1".into(),
@@ -100,6 +106,8 @@ fn build_scoped_model() -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "ws2".into(),
@@ -110,6 +118,8 @@ fn build_scoped_model() -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -118,6 +128,8 @@ fn build_scoped_model() -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -212,4 +224,85 @@ fn viz_recorder_captures_transfers_and_edge_toggles() {
     assert!(bundle.events.iter().any(|e| matches!(e, VizEventDelta::EntityTransfer { .. })));
     assert!(bundle.events.iter().any(|e| matches!(e, VizEventDelta::EntityExited { .. })));
     assert!(bundle.keyframes.first().map(|k| k.tick) == Some(0));
+}
+
+#[test]
+fn viz_bundle_propagates_code_ref_and_evaluates_sink_invariants() {
+    let mut model = build_scoped_model();
+    for b in &mut model.blocks {
+        if b.id == "sink" {
+            b.description = Some("Authenticated sessions".to_string());
+            b.code_ref = Some(des_ir::CodeRef {
+                file: Some("src/auth/session.ts".to_string()),
+                symbol: Some("issueSession".to_string()),
+                route_or_event: Some("POST /api/login".to_string()),
+                notes: None,
+            });
+        }
+        if b.id == "ws1" {
+            b.description = Some("Credential verification module".to_string());
+            b.code_ref = Some(des_ir::CodeRef {
+                file: Some("src/auth/verify.ts".to_string()),
+                symbol: Some("verifyCredentials".to_string()),
+                route_or_event: None,
+                notes: None,
+            });
+        }
+        if let des_ir::BlockKind::Source { initial_attrs, .. } = &mut b.kind {
+            initial_attrs.insert("mfa_verified".to_string(), des_ir::Expr::lit_bool(true));
+        }
+    }
+
+    let mut sim = Simulation::from_model(&model, 1).expect("valid model");
+    sim.register_sink_invariant(
+        "sink",
+        "mfa_ok",
+        des_ir::Expr::binary(
+            des_ir::BinaryOp::Eq,
+            des_ir::Expr::entity_attr("mfa_verified"),
+            des_ir::Expr::lit_bool(true),
+        ),
+    );
+    sim.register_sink_invariant(
+        "sink",
+        "always_false",
+        des_ir::Expr::binary(
+            des_ir::BinaryOp::Eq,
+            des_ir::Expr::entity_attr("mfa_verified"),
+            des_ir::Expr::lit_bool(false),
+        ),
+    );
+    sim.enable_viz_recording(VizConfig {
+        keyframe_interval: 50,
+        start_tick: None,
+        end_tick: None,
+        module_prefix: None,
+    });
+    sim.run_until(Tick(200));
+
+    assert_eq!(sim.polling_events_count(), 0);
+    assert_eq!(sim.sink_invariant_ratio("sink", "mfa_ok"), Some(1.0));
+    assert_eq!(sim.sink_invariant_ratio("sink", "always_false"), Some(0.0));
+
+    let bundle = sim.export_viz_bundle().expect("bundle");
+    let sink_topo = bundle
+        .topology
+        .blocks
+        .iter()
+        .find(|b| b.path == "sink")
+        .expect("sink topology");
+    assert_eq!(sink_topo.description.as_deref(), Some("Authenticated sessions"));
+    assert_eq!(
+        sink_topo.code_ref.as_ref().and_then(|c| c.symbol.as_deref()),
+        Some("issueSession")
+    );
+    let ws1_mod = bundle
+        .module_tree
+        .iter()
+        .find(|m| m.path == "ws1")
+        .expect("ws1 module");
+    assert_eq!(
+        ws1_mod.code_ref.as_ref().and_then(|c| c.file.as_deref()),
+        Some("src/auth/verify.ts")
+    );
 }

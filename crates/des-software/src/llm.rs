@@ -121,6 +121,8 @@ impl GpuClusterBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "merge_q".to_string(),
@@ -133,6 +135,8 @@ impl GpuClusterBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ];
 
@@ -152,6 +156,8 @@ impl GpuClusterBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             blocks.push(BlockSpec {
                 id: proc_id.clone(),
@@ -166,6 +172,8 @@ impl GpuClusterBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             blocks.push(BlockSpec {
                 id: rel_id.clone(),
@@ -177,6 +185,8 @@ impl GpuClusterBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("dispatch_q", "out", &seize_id, "in"));
             edges.push(edge(&seize_id, "out", &proc_id, "in"));
@@ -351,6 +361,8 @@ impl LlmInferenceEngineBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "seize_kv".to_string(),
@@ -363,6 +375,8 @@ impl LlmInferenceEngineBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "prefill".to_string(),
@@ -377,6 +391,8 @@ impl LlmInferenceEngineBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "decode".to_string(),
@@ -391,6 +407,8 @@ impl LlmInferenceEngineBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "release_kv".to_string(),
@@ -402,6 +420,8 @@ impl LlmInferenceEngineBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ];
 
@@ -449,6 +469,8 @@ impl LlmInferenceEngineBuilder {
                 },
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("seize_kv", "out", "prefix_cache", "in"));
             edges.push(edge("prefix_cache", "out", "decode", "in"));

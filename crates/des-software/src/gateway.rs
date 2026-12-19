@@ -107,6 +107,8 @@ impl LoadBalancerBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "merge_q".to_string(),
@@ -119,6 +121,8 @@ impl LoadBalancerBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ];
 
@@ -138,6 +142,8 @@ impl LoadBalancerBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("lb_q", "out", &bid, "in"));
             edges.push(edge(&bid, "out", "merge_q", "in"));
@@ -271,6 +277,8 @@ impl RateLimiterBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "accepted_q".to_string(),
@@ -283,6 +291,8 @@ impl RateLimiterBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "rejected_q".to_string(),
@@ -295,6 +305,8 @@ impl RateLimiterBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![
@@ -429,6 +441,8 @@ impl CircuitBreakerBuilder {
                     },
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "closed_q".to_string(),
@@ -441,6 +455,8 @@ impl CircuitBreakerBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "fallback_q".to_string(),
@@ -453,6 +469,8 @@ impl CircuitBreakerBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![
@@ -559,6 +577,8 @@ impl ApiGatewayBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "gw_proc".to_string(),
@@ -573,6 +593,8 @@ impl ApiGatewayBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ];
 
@@ -647,6 +669,8 @@ impl ApiGatewayBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             blocks.push(BlockSpec {
                 id: "gather".to_string(),
@@ -661,6 +685,8 @@ impl ApiGatewayBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("gw_proc", "out", "scatter", "in"));
         }

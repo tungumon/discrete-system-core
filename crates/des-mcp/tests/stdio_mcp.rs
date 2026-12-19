@@ -462,5 +462,66 @@ fn mcp_verification_and_scenario_comparison_tools() {
             .unwrap();
     assert_eq!(sweep_body["min_passing_value"], 2);
     assert_eq!(sweep_body["first_passing_value"], 2);
+
+    // 7. des_verify_requirements atomically exports a VizBundle with embedded verification.
+    let tmp_bundle = std::env::temp_dir().join("des_mcp_verify_with_viz_test.json");
+    let _ = std::fs::remove_file(&tmp_bundle);
+    let verify_viz_req = json!({
+        "jsonrpc": "2.0",
+        "id": 15,
+        "method": "tools/call",
+        "params": {
+            "name": "des_verify_requirements",
+            "arguments": {
+                "model": make_model(2),
+                "requirements": requirements,
+                "stop_tick": 500,
+                "viz_bundle_path": tmp_bundle.to_string_lossy(),
+                "keyframe_interval": 100
+            }
+        }
+    });
+    let vv_resp: Value =
+        serde_json::from_str(&des_mcp::handle_json_rpc_line(&verify_viz_req.to_string()).unwrap())
+            .unwrap();
+    let vv_body: Value =
+        serde_json::from_str(vv_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(vv_body["overall_status"], "pass");
+    assert_eq!(
+        vv_body["viz_bundle_path"].as_str(),
+        Some(tmp_bundle.to_string_lossy().as_ref())
+    );
+    let bundle_json: Value =
+        serde_json::from_str(&std::fs::read_to_string(&tmp_bundle).unwrap()).unwrap();
+    assert_eq!(bundle_json["verification"]["overall_status"], "pass");
+    let _ = std::fs::remove_file(&tmp_bundle);
+
+    // 8. des_render_diagram produces deterministic Mermaid flowchart LR output.
+    let diagram_req = json!({
+        "jsonrpc": "2.0",
+        "id": 16,
+        "method": "tools/call",
+        "params": {
+            "name": "des_render_diagram",
+            "arguments": {
+                "model": make_model(2),
+                "verification": vv_body,
+                "include_code_refs": true
+            }
+        }
+    });
+    let d1_resp: Value =
+        serde_json::from_str(&des_mcp::handle_json_rpc_line(&diagram_req.to_string()).unwrap())
+            .unwrap();
+    let d2_resp: Value =
+        serde_json::from_str(&des_mcp::handle_json_rpc_line(&diagram_req.to_string()).unwrap())
+            .unwrap();
+    let d1_body: Value =
+        serde_json::from_str(d1_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let d2_body: Value =
+        serde_json::from_str(d2_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let mermaid = d1_body["mermaid"].as_str().unwrap();
+    assert!(mermaid.starts_with("flowchart LR"));
+    assert_eq!(mermaid, d2_body["mermaid"].as_str().unwrap());
 }
 

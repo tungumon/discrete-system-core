@@ -49,6 +49,8 @@ fn busy_time_failure_waits_for_maintenance_pool_and_releases_on_recovery() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "proc".into(),
@@ -71,6 +73,8 @@ fn busy_time_failure_waits_for_maintenance_pool_and_releases_on_recovery() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".into(),
@@ -79,6 +83,8 @@ fn busy_time_failure_waits_for_maintenance_pool_and_releases_on_recovery() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -120,6 +126,8 @@ fn cycle_count_failure_triggers_after_exact_completed_cycles() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q".into(),
@@ -132,6 +140,8 @@ fn cycle_count_failure_triggers_after_exact_completed_cycles() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "proc".into(),
@@ -154,6 +164,8 @@ fn cycle_count_failure_triggers_after_exact_completed_cycles() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".into(),
@@ -162,6 +174,8 @@ fn cycle_count_failure_triggers_after_exact_completed_cycles() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -198,6 +212,8 @@ fn calendar_time_failure_fires_even_when_idle() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "proc".into(),
@@ -220,6 +236,8 @@ fn calendar_time_failure_fires_even_when_idle() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".into(),
@@ -228,6 +246,8 @@ fn calendar_time_failure_fires_even_when_idle() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![

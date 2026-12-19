@@ -42,6 +42,12 @@ pub struct VizTopologyBlock {
     pub layout: Option<LayoutHint>,
     /// Declared port names on this block.
     pub ports: Vec<String>,
+    /// Optional human-readable description propagated from `BlockSpec`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Optional source-code traceability reference propagated from `BlockSpec`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_ref: Option<crate::CodeRef>,
 }
 
 /// Static graph topology snapshot exported alongside replay keyframes.
@@ -69,6 +75,12 @@ pub struct ModuleNode {
     pub child_modules: Vec<String>,
     /// Direct primitive block paths owned by this module.
     pub direct_blocks: Vec<String>,
+    /// Optional human-readable description propagated from the composite `BlockSpec`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Optional source-code traceability reference propagated from the composite `BlockSpec`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_ref: Option<crate::CodeRef>,
 }
 
 /// Point-in-time snapshot of a block stored inside a [`VizKeyframe`].
@@ -291,4 +303,7 @@ pub struct VizBundle {
     pub events: Vec<VizEventDelta>,
     /// Full-run KPI trend time-series.
     pub kpi_series: Vec<KpiTimePoint>,
+    /// Optional embedded formal verification report for single-file viewer rendering.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<crate::VerificationReport>,
 }

@@ -24,6 +24,8 @@ fn composite_block(id: &str, bp: &CompositeBlueprint) -> BlockSpec {
         hooks: Default::default(),
         enabled: true,
         layout: None,
+        description: None,
+        code_ref: None,
     }
 }
 
@@ -103,6 +105,8 @@ fn ported_five_blueprints_validate_and_simulate() {
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("b1", &buf),
             composite_block("w1", &ws),
@@ -115,6 +119,8 @@ fn ported_five_blueprints_validate_and_simulate() {
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -206,6 +212,8 @@ fn parallel_station_scales_throughput_across_lanes() {
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("cnc", &ps),
             BlockSpec {
@@ -215,6 +223,8 @@ fn parallel_station_scales_throughput_across_lanes() {
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -324,6 +334,8 @@ fn takt_line_builder_with_pert_graph_simulates_end_to_end() {
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("line", &takt_bp),
             BlockSpec {
@@ -333,6 +345,8 @@ fn takt_line_builder_with_pert_graph_simulates_end_to_end() {
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

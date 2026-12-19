@@ -7,8 +7,9 @@ Guidance for local coding agents (Antigravity, Claude Code, Codex) working in `d
 - **Environment setup & smoke test**: follow [`skills/des-setup/SKILL.md`](skills/des-setup/SKILL.md).
 - **Authoring simulations**: follow [`skills/des-author/SKILL.md`](skills/des-author/SKILL.md).
 - **Designing & formally verifying processes against requirements**: follow [`skills/des-process-designer/SKILL.md`](skills/des-process-designer/SKILL.md).
+- **Designing & verifying codebase-anchored software workflows**: follow [`skills/des-software-workflow/SKILL.md`](skills/des-software-workflow/SKILL.md).
 - **Install skills & print MCP config**: run `des init-agent --target antigravity,claude-code,codex`.
-- **Local MCP server**: `crates/des-mcp` (`des-mcp`) exposes `des_check_env`, `des_get_schema`, `des_list_blocks`, `des_validate_model`, `des_run_simulation`, `des_verify_requirements`, `des_compare_scenarios`, `des_diagnose_bottlenecks`, and `des_parameter_sweep` over stdio JSON-RPC 2.0.
+- **Local MCP server**: `crates/des-mcp` (`des-mcp`) exposes `des_check_env`, `des_get_schema`, `des_list_blocks`, `des_validate_model`, `des_run_simulation`, `des_verify_requirements`, `des_compare_scenarios`, `des_diagnose_bottlenecks`, `des_parameter_sweep`, and `des_render_diagram` over stdio JSON-RPC 2.0.
 
 ## Non-Negotiable Framework Constraints
 

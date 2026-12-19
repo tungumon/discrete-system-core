@@ -38,6 +38,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "q".to_string(),
@@ -56,6 +58,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "srv".to_string(),
@@ -72,6 +76,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "ok_sink".to_string(),
@@ -80,6 +86,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "timeout_sink".to_string(),
@@ -88,6 +96,8 @@ fn queue_timeout_evicts_waiting_request_and_cancels_when_dequeued_early() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -179,6 +189,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "fanout".to_string(),
@@ -207,6 +219,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "auth_svc".to_string(),
@@ -231,6 +245,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 },
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "price_svc".to_string(),
@@ -255,6 +271,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 },
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "join".to_string(),
@@ -273,6 +291,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".to_string(),
@@ -281,6 +301,8 @@ fn scatter_gather_preserves_and_merges_entity_attributes() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

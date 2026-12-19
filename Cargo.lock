@@ -114,6 +114,7 @@ dependencies = [
  "des-manufacturing",
  "des-software",
  "des-validator",
+ "des-verify",
  "pyo3",
  "serde",
  "serde_json",
@@ -147,7 +148,10 @@ version = "0.1.0"
 dependencies = [
  "des-core",
  "des-ir",
+ "des-manufacturing",
+ "des-software",
  "des-validator",
+ "des-workflow",
  "serde",
  "serde_json",
 ]

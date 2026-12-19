@@ -1,4 +1,4 @@
-//! End-to-end process design & formal verification examples across 10 diverse systems:
+//! End-to-end process design & formal verification examples across 11 diverse systems:
 //!
 //! 1. **Cloud Web API & Database Stack** (`des-software`: `CacheLayer`, `AppService`, `Database`)
 //! 2. **LLM Inference Serving Pipeline** (`des-software` + `ResourcePool` GPU right-sizing via `parameter_sweep`)
@@ -10,6 +10,7 @@
 //! 8. **Customer Support Priority Triage Desk** (`des-workflow`: `PriorityTriage` + VIP/Standard `HumanTask` SLAs)
 //! 9. **Hospital Emergency Room Doctor Pool Right-Sizing** (healthcare operations + `parameter_sweep`)
 //! 10. **Warehouse Order-Fulfillment & Pallet Batching** (`des-manufacturing`: `ParallelStation` + `des-workflow`: `BatchStep`)
+//! 11. **Login & MFA Authentication Workflow** (`code_ref` traceability + `SinkAttrInvariant` security verification + `VizBundle`/Mermaid export)
 //!
 //! Every test builds a realistic system, defines explicit user requirements (`RequirementsSpec`),
 //! verifies the baseline, diagnoses bottlenecks, tests redesigns, and asserts formal verdicts.
@@ -18,10 +19,10 @@
 use std::collections::BTreeMap;
 
 use des_ir::{
-    BlockHooks, BlockKind, BlockSpec, ComparisonOp, CompositeBlueprint, EdgeSpec, Expr, ModelIR,
-    PortSpec, ReplicationRule, Requirement, RequirementMetric, RequirementSeverity,
-    RequirementTarget, RequirementsSpec, ResourcePoolSpec, RoutingPolicy, SweepTarget,
-    TransitionPolicy, VerificationReport, VerificationStatus,
+    BinaryOp, BlockHooks, BlockKind, BlockSpec, CodeRef, ComparisonOp, CompositeBlueprint, EdgeSpec,
+    Effect, Expr, ModelIR, PortSpec, ReplicationRule, Requirement, RequirementMetric,
+    RequirementSeverity, RequirementTarget, RequirementsSpec, ResourcePoolSpec, RoutingPolicy,
+    SweepTarget, TransitionPolicy, VerificationReport, VerificationStatus,
 };
 use des_manufacturing::{
     BufferBuilder, ParallelStationBuilder, QualityGateBuilder, WorkstationBuilder,
@@ -31,7 +32,8 @@ use des_software::{
     MessageBrokerBuilder, RateLimiterBuilder, StreamProcessorBuilder,
 };
 use des_verify::{
-    compare_scenarios, parameter_sweep, verify_requirements, ScenarioCandidate, VerificationConfig,
+    compare_scenarios, parameter_sweep, render_mermaid_diagram, verify_requirements,
+    verify_requirements_with_viz, ScenarioCandidate, VerificationConfig,
 };
 use des_workflow::{
     ApprovalGateBuilder, BatchStepBuilder, HumanTaskBuilder, PriorityTriageBuilder,
@@ -47,6 +49,8 @@ fn composite_block(id: &str, bp: &CompositeBlueprint) -> BlockSpec {
         hooks: BlockHooks::default(),
         enabled: true,
         layout: None,
+        description: None,
+        code_ref: None,
     }
 }
 
@@ -148,6 +152,8 @@ fn build_cloud_api_stack(
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("cache", &cache),
             composite_block("app", &app),
@@ -159,6 +165,8 @@ fn build_cloud_api_stack(
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -310,6 +318,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "prompt_queue".to_string(),
@@ -322,6 +332,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "acquire_gpu".to_string(),
@@ -334,6 +346,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "infer".to_string(),
@@ -349,6 +363,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "release_gpu".to_string(),
@@ -360,6 +376,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "responses".to_string(),
@@ -368,6 +386,8 @@ fn build_llm_serving_system(gpu_workers: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -528,6 +548,8 @@ fn build_contract_workflow(name: &str, analysts: u32, reviewers: u32) -> ModelIR
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("draft", &draft_bp),
             composite_block("approval", &approve_bp),
@@ -538,6 +560,8 @@ fn build_contract_workflow(name: &str, analysts: u32, reviewers: u32) -> ModelIR
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -689,6 +713,8 @@ fn build_machining_line(name: &str, finish_machines: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("cnc", &cnc),
             composite_block("buf", &wip_buf),
@@ -701,6 +727,8 @@ fn build_machining_line(name: &str, finish_machines: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -832,6 +860,8 @@ fn build_gateway_lb_cluster(name: &str, max_in_flight: u32, backends: usize) -> 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("limiter", &limiter),
             composite_block("lb", &lb),
@@ -842,6 +872,8 @@ fn build_gateway_lb_cluster(name: &str, max_in_flight: u32, backends: usize) -> 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "throttled".to_string(),
@@ -850,6 +882,8 @@ fn build_gateway_lb_cluster(name: &str, max_in_flight: u32, backends: usize) -> 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -995,6 +1029,8 @@ fn build_message_broker_pipeline(name: &str, consumers: u32, fail_prob: f64) -> 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("broker", &broker),
             BlockSpec {
@@ -1004,6 +1040,8 @@ fn build_message_broker_pipeline(name: &str, consumers: u32, fail_prob: f64) -> 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "dlq".to_string(),
@@ -1012,6 +1050,8 @@ fn build_message_broker_pipeline(name: &str, consumers: u32, fail_prob: f64) -> 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -1163,6 +1203,8 @@ fn build_telemetry_stream(name: &str, workers: u32, batch_latency_ms: u64) -> Mo
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("stream", &stream),
             BlockSpec {
@@ -1172,6 +1214,8 @@ fn build_telemetry_stream(name: &str, workers: u32, batch_latency_ms: u64) -> Mo
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -1332,6 +1376,8 @@ fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> Mo
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "std_tickets".to_string(),
@@ -1346,6 +1392,8 @@ fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> Mo
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("triage", &triage),
             composite_block("vip_desk", &vip_desk),
@@ -1357,6 +1405,8 @@ fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> Mo
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "std_resolved".to_string(),
@@ -1365,6 +1415,8 @@ fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> Mo
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -1513,6 +1565,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "triage_nurse".to_string(),
@@ -1527,6 +1581,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "waiting_room".to_string(),
@@ -1539,6 +1595,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "seize_doctor".to_string(),
@@ -1551,6 +1609,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "consult_treat".to_string(),
@@ -1565,6 +1625,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "release_doctor".to_string(),
@@ -1576,6 +1638,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "discharged".to_string(),
@@ -1584,6 +1648,8 @@ fn build_hospital_er(doctors: u32) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -1731,6 +1797,8 @@ fn build_warehouse_fulfillment(name: &str, pack_lanes: usize) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             composite_block("pack", &pack),
             composite_block("palletize", &palletize),
@@ -1741,6 +1809,8 @@ fn build_warehouse_fulfillment(name: &str, pack_lanes: usize) -> ModelIR {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -1848,4 +1918,294 @@ fn e2e_logistics_warehouse_parallel_pack_and_pallet_batching() {
     assert_eq!(cmp.baseline.overall_status, VerificationStatus::Fail);
     assert_eq!(cmp.candidates[0].overall_status, VerificationStatus::Pass);
     assert_eq!(cmp.candidates[1].overall_status, VerificationStatus::Pass);
+}
+
+// ============================================================================
+// System 11: Software Security Workflow — Login & MFA Auth with Code Traceability
+// ============================================================================
+
+fn build_login_mfa_workflow(name: &str, cred_workers: u32, bypass_mfa_bug: bool) -> ModelIR {
+    // Tick unit: 1 tick = 1 millisecond.
+    // 100 login attempts/s (every 10ms) -> RateLimiter -> CredentialCheck (25ms, needs >= 3 workers)
+    // -> MFA Challenge (20ms, sets mfa_verified=true) -> Redis SessionStore (5ms) -> Authenticated.
+    let limiter = RateLimiterBuilder::new("LoginRateLimiter", 16)
+        .check_latency(Expr::lit_duration(1))
+        .build();
+    let cred_check = AppServiceBuilder::new("CredentialCheck", Expr::lit_duration(25))
+        .concurrency(cred_workers)
+        .build();
+    let session_store = DatabaseBuilder::new("RedisSessions", 4, Expr::lit_duration(5)).build();
+
+    let mut blueprints = BTreeMap::new();
+    for bp in [&limiter, &cred_check, &session_store] {
+        blueprints.insert(bp.name.clone(), bp.clone());
+    }
+
+    let mut initial_attrs = BTreeMap::new();
+    initial_attrs.insert("password_ok".to_string(), Expr::lit_bool(true));
+    initial_attrs.insert("mfa_verified".to_string(), Expr::lit_bool(false));
+
+    let mut limiter_block = composite_block("rate_limiter", &limiter);
+    limiter_block.description = Some("Brute-force rate limiting at auth edge".to_string());
+    limiter_block.code_ref = Some(CodeRef {
+        file: Some("src/auth/rate_limit.ts".to_string()),
+        symbol: Some("enforceLoginRateLimit".to_string()),
+        route_or_event: Some("POST /api/auth/login".to_string()),
+        notes: Some("Sheds burst traffic to HTTP 429".to_string()),
+    });
+
+    let mut cred_block = composite_block("cred_check", &cred_check);
+    cred_block.description = Some("Argon2id password verification worker pool".to_string());
+    cred_block.code_ref = Some(CodeRef {
+        file: Some("src/auth/password.ts".to_string()),
+        symbol: Some("verifyArgon2Hash".to_string()),
+        route_or_event: None,
+        notes: None,
+    });
+
+    let mut session_block = composite_block("session_store", &session_store);
+    session_block.description = Some("Issue signed session token in Redis".to_string());
+    session_block.code_ref = Some(CodeRef {
+        file: Some("src/auth/session.ts".to_string()),
+        symbol: Some("issueJwtSession".to_string()),
+        route_or_event: None,
+        notes: None,
+    });
+
+    let mfa_hooks = BlockHooks {
+        on_exit: if bypass_mfa_bug {
+            vec![]
+        } else {
+            vec![Effect::SetEntityAttr {
+                name: "mfa_verified".to_string(),
+                value: Expr::lit_bool(true),
+            }]
+        },
+        ..BlockHooks::default()
+    };
+
+    ModelIR {
+        schema_version: des_ir::SCHEMA_VERSION.to_string(),
+        name: name.to_string(),
+        calendar_anchor: None,
+        entity_schemas: BTreeMap::new(),
+        variables: vec![],
+        pools: vec![],
+        schedules: vec![],
+        blueprints,
+        blocks: vec![
+            BlockSpec {
+                id: "login_traffic".to_string(),
+                kind: BlockKind::Source {
+                    entity_type: "LoginAttempt".to_string(),
+                    interarrival: Expr::lit_duration(10),
+                    max_entities: None,
+                    batch_size: 1,
+                    initial_attrs,
+                },
+                ports: vec![PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+                description: Some("Incoming user login requests (100 req/s)".to_string()),
+                code_ref: Some(CodeRef {
+                    file: Some("src/routes/auth.ts".to_string()),
+                    symbol: Some("loginRoute".to_string()),
+                    route_or_event: Some("POST /api/auth/login".to_string()),
+                    notes: None,
+                }),
+            },
+            limiter_block,
+            cred_block,
+            BlockSpec {
+                id: "mfa_challenge".to_string(),
+                kind: BlockKind::Processor {
+                    capacity: 8,
+                    duration: Expr::lit_duration(20),
+                    schedule: None,
+                    failures: vec![],
+                    interrupt_policy: des_ir::InterruptPolicy::PauseAndResume,
+                },
+                ports: vec![PortSpec::input("in"), PortSpec::output("out")],
+                hooks: mfa_hooks,
+                enabled: true,
+                layout: None,
+                description: Some("Verify TOTP/WebAuthn MFA challenge".to_string()),
+                code_ref: Some(CodeRef {
+                    file: Some("src/auth/mfa.ts".to_string()),
+                    symbol: Some("verifyTotpChallenge".to_string()),
+                    route_or_event: Some("POST /api/auth/mfa/verify".to_string()),
+                    notes: None,
+                }),
+            },
+            session_block,
+            BlockSpec {
+                id: "authenticated".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+                description: Some("Authenticated session cookie issued".to_string()),
+                code_ref: Some(CodeRef {
+                    file: Some("src/auth/session.ts".to_string()),
+                    symbol: Some("sendAuthCookie".to_string()),
+                    route_or_event: Some("200 OK".to_string()),
+                    notes: None,
+                }),
+            },
+            BlockSpec {
+                id: "throttled_429".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+                description: Some("Rate-limited login attempts".to_string()),
+                code_ref: Some(CodeRef {
+                    file: Some("src/auth/rate_limit.ts".to_string()),
+                    symbol: Some("sendTooManyRequests".to_string()),
+                    route_or_event: Some("429 Too Many Requests".to_string()),
+                    notes: None,
+                }),
+            },
+        ],
+        edges: vec![
+            edge("login_traffic", "out", "rate_limiter", "in"),
+            edge("rate_limiter", "accepted", "cred_check", "in"),
+            edge("rate_limiter", "rejected", "throttled_429", "in"),
+            edge("cred_check", "out", "mfa_challenge", "in"),
+            edge("mfa_challenge", "out", "session_store", "in"),
+            edge("session_store", "out", "authenticated", "in"),
+        ],
+        scheduled_commands: vec![],
+    }
+}
+
+#[test]
+fn e2e_software_login_mfa_auth_workflow_verifies_security_invariants_and_slas() {
+    let buggy_mfa_bypass = build_login_mfa_workflow("auth_buggy_mfa_bypass", 4, true);
+    let starved_1_worker = build_login_mfa_workflow("auth_starved_1_worker", 1, false);
+    let fixed_4_workers = build_login_mfa_workflow("auth_fixed_4_workers", 4, false);
+
+    let mfa_invariant = Expr::binary(
+        BinaryOp::And,
+        Expr::binary(
+            BinaryOp::Eq,
+            Expr::entity_attr("password_ok"),
+            Expr::lit_bool(true),
+        ),
+        Expr::binary(
+            BinaryOp::Eq,
+            Expr::entity_attr("mfa_verified"),
+            Expr::lit_bool(true),
+        ),
+    );
+
+    let spec = RequirementsSpec {
+        name: "login_mfa_security_and_sla".to_string(),
+        description: Some(
+            "100 logins/s Auth Workflow: 100% MFA+password security invariant, p95 <= 80ms, >= 180 authenticated in 2s"
+                .to_string(),
+        ),
+        requirements: vec![
+            Requirement {
+                id: "REQ-AUTH-MFA-INV".to_string(),
+                description: "100% of authenticated sessions must satisfy password_ok && mfa_verified"
+                    .to_string(),
+                target: RequirementTarget::Sink {
+                    path: "authenticated".to_string(),
+                },
+                metric: RequirementMetric::SinkAttrInvariant {
+                    predicate: mfa_invariant,
+                },
+                op: ComparisonOp::Gte,
+                target_value: 1.0,
+                tolerance: None,
+                replication: ReplicationRule::AllSeeds,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-AUTH-P95".to_string(),
+                description: "p95 login + MFA latency <= 80ms across all seeds".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "authenticated".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeP95,
+                op: ComparisonOp::Lte,
+                target_value: 80.0,
+                tolerance: None,
+                replication: ReplicationRule::AllSeeds,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-AUTH-THRU".to_string(),
+                description: "At least 180 authenticated logins completed in 2000ms".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "authenticated".to_string(),
+                },
+                metric: RequirementMetric::Exits,
+                op: ComparisonOp::Gte,
+                target_value: 180.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+        ],
+    };
+
+    let cfg = VerificationConfig::multi_seed(2000, 3);
+
+    // 1. Buggy MFA bypass is caught immediately by SinkAttrInvariant (0% pass rate).
+    let buggy_rep = verify_requirements(&buggy_mfa_bypass, &spec, &cfg);
+    print_report("SYSTEM 11A: Login & MFA Auth (Buggy MFA Bypass)", &buggy_rep);
+    assert_eq!(buggy_rep.overall_status, VerificationStatus::Fail);
+    assert_eq!(buggy_rep.results[0].observed_mean, Some(0.0));
+
+    // 2. Compare starved baseline vs fixed 4-worker workflow.
+    let cmp = compare_scenarios(
+        "starved_1_worker",
+        &starved_1_worker,
+        &[
+            ScenarioCandidate {
+                name: "buggy_mfa_bypass".to_string(),
+                model: buggy_mfa_bypass,
+            },
+            ScenarioCandidate {
+                name: "fixed_4_workers".to_string(),
+                model: fixed_4_workers.clone(),
+            },
+        ],
+        &spec,
+        &cfg,
+    );
+    println!(
+        "\n>>> SYSTEM 11 Scenario Comparison: recommended = '{}' (starved={:?}, buggy_mfa={:?}, fixed_4={:?})",
+        cmp.recommended_scenario,
+        cmp.baseline.overall_status,
+        cmp.candidates[0].overall_status,
+        cmp.candidates[1].overall_status
+    );
+    assert_eq!(cmp.baseline.overall_status, VerificationStatus::Fail);
+    assert_eq!(cmp.candidates[0].overall_status, VerificationStatus::Fail);
+    assert_eq!(cmp.candidates[1].overall_status, VerificationStatus::Pass);
+    assert_eq!(cmp.recommended_scenario, "fixed_4_workers");
+
+    // 3. Emit single-file VizBundle (with embedded VerificationReport + code_ref) & deterministic Mermaid.
+    let (fixed_rep, bundle_opt) = verify_requirements_with_viz(&fixed_4_workers, &spec, &cfg, 100);
+    assert_eq!(fixed_rep.overall_status, VerificationStatus::Pass);
+    let bundle = bundle_opt.expect("VizBundle recorded");
+    assert_eq!(bundle.verification, Some(fixed_rep.clone()));
+    assert!(bundle
+        .topology
+        .blocks
+        .iter()
+        .any(|b| b.path == "mfa_challenge"
+            && b.code_ref.as_ref().and_then(|c| c.symbol.as_deref())
+                == Some("verifyTotpChallenge")));
+
+    let mermaid_a = render_mermaid_diagram(&fixed_4_workers, Some(&fixed_rep), true);
+    let mermaid_b = render_mermaid_diagram(&fixed_4_workers, Some(&fixed_rep), true);
+    assert_eq!(mermaid_a, mermaid_b);
+    assert!(mermaid_a.contains("src/auth/mfa.ts::verifyTotpChallenge"));
 }

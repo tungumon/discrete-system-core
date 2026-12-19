@@ -331,6 +331,23 @@ pub enum BlockKind {
     TaktLine(crate::takt::TaktLineSpec),
 }
 
+/// Optional source-code traceability reference linking a workflow block to application code.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CodeRef {
+    /// Repository-relative file path (e.g. `"src/auth/login.ts"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// Function, class, or handler symbol name (e.g. `"verifyPassword"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub symbol: Option<String>,
+    /// HTTP route, RPC method, or event/topic name (e.g. `"POST /api/login"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route_or_event: Option<String>,
+    /// Optional design notes or implementation guidance for agents/engineers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
 /// Concrete block instance inside a model root or composite blueprint.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct BlockSpec {
@@ -349,6 +366,12 @@ pub struct BlockSpec {
     /// Optional 2D layout coordinates for schematic viewers.
     #[serde(default)]
     pub layout: Option<LayoutHint>,
+    /// Optional human-readable description of this workflow step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Optional source-code traceability link for software/engineering workflows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_ref: Option<CodeRef>,
 }
 
 /// Directed edge connecting an output port to an input port.

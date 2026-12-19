@@ -246,4 +246,67 @@ describe("App viewer integration", () => {
     // Child bottleneck ws1/proc propagates severity heat-map up to composite ws1 at root scope.
     expect(screen.getByTestId("node-ws1")).toHaveAttribute("data-bottleneck", "0.92");
   });
+
+  it("auto-loads embedded bundle.verification and displays code_ref metadata on selection", () => {
+    const bundle = makeAppBundle();
+    bundle.topology.blocks = bundle.topology.blocks.map((b) =>
+      b.path === "src"
+        ? {
+            ...b,
+            description: "Incoming HTTP login traffic",
+            code_ref: {
+              file: "src/auth/login.ts",
+              symbol: "handleLogin",
+              route_or_event: "POST /api/login",
+            },
+          }
+        : b,
+    );
+    bundle.verification = {
+      model_name: bundle.model_name,
+      spec_name: "embedded_auth_sla",
+      overall_status: "pass",
+      static_valid: true,
+      stop_tick: 100,
+      warmup_tick: null,
+      seeds: [0],
+      lead_time_summary: null,
+      summary: {
+        total: 1,
+        must_passed: 1,
+        must_failed: 0,
+        should_passed: 0,
+        should_failed: 0,
+      },
+      results: [
+        {
+          id: "REQ-MFA",
+          description: "100% of authenticated sessions passed MFA",
+          severity: "must",
+          status: "pass",
+          target_value: 1.0,
+          observed_mean: 1.0,
+          observed_min: 1.0,
+          observed_max: 1.0,
+          observed_p95: 1.0,
+          seed_pass_rate: 1.0,
+          margin: 0.0,
+          explanation: "PASS: observed 1.0000 >= target 1.0000",
+        },
+      ],
+      bottlenecks: [],
+    };
+
+    render(<App initialBundle={bundle} />);
+
+    expect(screen.getByTestId("overall-verify-badge")).toHaveTextContent("PASS");
+    expect(screen.getByTestId("verification-scorecard")).toHaveTextContent("REQ-MFA");
+
+    fireEvent.click(screen.getByTestId("node-src"));
+    const codeCard = screen.getByTestId("code-ref-card");
+    expect(codeCard).toHaveTextContent("Incoming HTTP login traffic");
+    expect(codeCard).toHaveTextContent("src/auth/login.ts");
+    expect(codeCard).toHaveTextContent("handleLogin");
+    expect(codeCard).toHaveTextContent("POST /api/login");
+  });
 });

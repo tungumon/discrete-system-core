@@ -19,6 +19,7 @@ des-validator.workspace = true
 des-core.workspace = true
 des-manufacturing.workspace = true
 des-software.workspace = true
+des-verify.workspace = true
 pyo3.workspace = true
 serde.workspace = true
 serde_json.workspace = true

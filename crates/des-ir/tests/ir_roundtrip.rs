@@ -106,6 +106,13 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: Some(LayoutHint { x: 10.0, y: 20.0 }),
+                description: Some("Input queue".to_string()),
+                code_ref: Some(des_ir::CodeRef {
+                    file: Some("src/auth/login.ts".to_string()),
+                    symbol: Some("enqueueLogin".to_string()),
+                    route_or_event: Some("POST /api/login".to_string()),
+                    notes: None,
+                }),
             },
             BlockSpec {
                 id: "p".to_string(),
@@ -124,6 +131,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
@@ -185,6 +194,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "cell_1".to_string(),
@@ -195,6 +206,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "comb".to_string(),
@@ -213,6 +226,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "split".to_string(),
@@ -230,6 +245,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "seize".to_string(),
@@ -242,6 +259,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "rel".to_string(),
@@ -253,6 +272,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".to_string(),
@@ -261,6 +282,8 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {

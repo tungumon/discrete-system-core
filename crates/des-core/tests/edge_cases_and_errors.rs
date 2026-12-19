@@ -183,6 +183,8 @@ fn sim_clock_rejects_invalid_anchor_without_panic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "k".into(),
@@ -191,6 +193,8 @@ fn sim_clock_rejects_invalid_anchor_without_panic() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
@@ -244,6 +248,8 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "q".into(),
@@ -256,6 +262,8 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "p1".into(),
@@ -284,6 +292,8 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 },
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "p2".into(),
@@ -298,6 +308,8 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -306,6 +318,8 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

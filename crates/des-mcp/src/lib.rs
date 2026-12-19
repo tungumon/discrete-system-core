@@ -10,11 +10,11 @@ use std::process::Command;
 
 use des_core::viz_recorder::VizConfig;
 use des_core::Simulation;
-use des_ir::{ModelIR, RequirementsSpec, SweepTarget, Tick};
+use des_ir::{ModelIR, RequirementsSpec, SweepTarget, Tick, VerificationReport};
 use des_validator::validate_model;
 use des_verify::{
-    compare_scenarios, diagnose_bottlenecks, parameter_sweep, verify_requirements,
-    ScenarioCandidate, VerificationConfig,
+    compare_scenarios, diagnose_bottlenecks, parameter_sweep, render_mermaid_diagram,
+    verify_requirements, verify_requirements_with_viz, ScenarioCandidate, VerificationConfig,
 };
 use serde_json::{json, Value};
 
@@ -143,7 +143,9 @@ fn tool_definitions() -> Value {
                     "warmup_tick": { "type": "integer", "minimum": 0 },
                     "seeds": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
                     "num_seeds": { "type": "integer", "minimum": 1, "default": 1 },
-                    "max_bottlenecks": { "type": "integer", "minimum": 1, "default": 5 }
+                    "max_bottlenecks": { "type": "integer", "minimum": 1, "default": 5 },
+                    "viz_bundle_path": { "type": "string", "description": "Optional file path to atomically write a combined VizBundle (with embedded verification report) for viz-viewer." },
+                    "keyframe_interval": { "type": "integer", "minimum": 1, "default": 100 }
                 }
             }
         },
@@ -208,6 +210,19 @@ fn tool_definitions() -> Value {
                     "seeds": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
                     "num_seeds": { "type": "integer", "minimum": 1, "default": 1 },
                     "max_bottlenecks": { "type": "integer", "minimum": 1, "default": 5 }
+                }
+            }
+        },
+        {
+            "name": "des_render_diagram",
+            "description": "Deterministically render a Mermaid flowchart LR diagram directly from a ModelIR, optionally annotated with code_ref traceability links and VerificationReport bottleneck/verdict highlights.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["model"],
+                "properties": {
+                    "model": { "type": "object" },
+                    "verification": { "type": "object", "description": "Optional VerificationReport to highlight bottlenecks and sink verdicts." },
+                    "include_code_refs": { "type": "boolean", "default": true }
                 }
             }
         }
@@ -399,8 +414,75 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                     ))
                 }
             };
-            let report = verify_requirements(&model, &spec, &config);
-            Ok(text_content(serialize_pretty(&report)?, false))
+            let viz_bundle_path = args.get("viz_bundle_path").and_then(Value::as_str);
+            let keyframe_interval = args
+                .get("keyframe_interval")
+                .and_then(Value::as_u64)
+                .unwrap_or(100);
+
+            if let Some(path_str) = viz_bundle_path {
+                let (report, bundle_opt) =
+                    verify_requirements_with_viz(&model, &spec, &config, keyframe_interval);
+                let mut written_viz: Option<String> = None;
+                if let Some(bundle) = bundle_opt {
+                    let target = Path::new(path_str);
+                    if let Some(parent) = target.parent() {
+                        if !parent.as_os_str().is_empty() {
+                            fs::create_dir_all(parent).map_err(|e| {
+                                (-32603, format!("Failed to create directory for {path_str}: {e}"))
+                            })?;
+                        }
+                    }
+                    let json_str = serialize_pretty(&bundle)?;
+                    let tmp_path = format!("{path_str}.tmp");
+                    fs::write(&tmp_path, json_str)
+                        .and_then(|()| fs::rename(&tmp_path, target))
+                        .map_err(|e| {
+                            (-32603, format!("Failed to atomically write VizBundle to {path_str}: {e}"))
+                        })?;
+                    written_viz = Some(path_str.to_string());
+                }
+                let mut out_val = serde_json::to_value(&report)
+                    .map_err(|e| (-32603, format!("Serialization failed: {e}")))?;
+                if let (Some(obj), Some(vp)) = (out_val.as_object_mut(), written_viz) {
+                    obj.insert("viz_bundle_path".to_string(), Value::String(vp));
+                }
+                Ok(text_content(serialize_pretty(&out_val)?, false))
+            } else {
+                let report = verify_requirements(&model, &spec, &config);
+                Ok(text_content(serialize_pretty(&report)?, false))
+            }
+        }
+        "des_render_diagram" => {
+            let model_val = args
+                .get("model")
+                .ok_or((-32602, "Missing required argument 'model'".to_string()))?;
+            let model: ModelIR = match serde_json::from_value(model_val.clone()) {
+                Ok(m) => m,
+                Err(e) => return Ok(text_content(format!("Invalid ModelIR JSON: {e}"), true)),
+            };
+            let verification: Option<VerificationReport> = match args.get("verification") {
+                Some(v) if !v.is_null() => match serde_json::from_value(v.clone()) {
+                    Ok(rep) => Some(rep),
+                    Err(e) => {
+                        return Ok(text_content(
+                            format!("Invalid VerificationReport JSON: {e}"),
+                            true,
+                        ))
+                    }
+                },
+                _ => None,
+            };
+            let include_code_refs = args
+                .get("include_code_refs")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let mermaid = render_mermaid_diagram(&model, verification.as_ref(), include_code_refs);
+            let out = json!({
+                "model_name": model.name,
+                "mermaid": mermaid
+            });
+            Ok(text_content(serialize_pretty(&out)?, false))
         }
         "des_compare_scenarios" => {
             let base_val = args

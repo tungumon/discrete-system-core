@@ -44,6 +44,8 @@ fn effective_efficiency_excludes_off_shift_while_utilization_includes_full_elaps
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "proc".into(),
@@ -58,6 +60,8 @@ fn effective_efficiency_excludes_off_shift_while_utilization_includes_full_elaps
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -66,6 +70,8 @@ fn effective_efficiency_excludes_off_shift_while_utilization_includes_full_elaps
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -112,6 +118,8 @@ fn composite_rollup_kpis_aggregate_child_blocks() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "p".into(),
@@ -120,6 +128,8 @@ fn composite_rollup_kpis_aggregate_child_blocks() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![EdgeSpec { from_block: "q".into(), from_port: "out".into(), to_block: "p".into(), to_port: "in".into(), active: true }],
@@ -147,6 +157,8 @@ fn composite_rollup_kpis_aggregate_child_blocks() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "c1".into(),
@@ -155,6 +167,8 @@ fn composite_rollup_kpis_aggregate_child_blocks() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -163,6 +177,8 @@ fn composite_rollup_kpis_aggregate_child_blocks() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

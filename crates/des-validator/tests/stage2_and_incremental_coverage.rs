@@ -134,6 +134,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 },
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "comb_empty".into(),
@@ -142,6 +144,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "split_zero".into(),
@@ -155,6 +159,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sz_bad".into(),
@@ -163,6 +169,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "rl_bad".into(),
@@ -171,6 +179,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "p_exprs".into(),
@@ -196,6 +206,8 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![],

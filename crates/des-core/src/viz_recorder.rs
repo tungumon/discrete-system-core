@@ -173,6 +173,7 @@ impl VizRecorder {
             keyframes: self.keyframes.clone(),
             events: self.events.clone(),
             kpi_series: self.kpi_series.clone(),
+            verification: None,
         }
     }
 

@@ -843,6 +843,64 @@ pub fn build_software_blueprint_json(config_json: &str) -> PyResult<String> {
         .map_err(|e| PyValueError::new_err(format!("failed to serialize blueprint: {e}")))
 }
 
+/// Validates, simulates, and verifies `model_json` against `requirements_json`, returning a JSON
+/// object `{"report": ..., "viz_bundle": ...}` where `viz_bundle` embeds `report` when `record_viz` is true.
+#[pyfunction]
+#[pyo3(signature = (model_json, requirements_json, stop_tick, num_seeds=1, warmup_tick=None, record_viz=true, keyframe_interval=100))]
+fn verify_requirements_with_viz_json(
+    model_json: &str,
+    requirements_json: &str,
+    stop_tick: u64,
+    num_seeds: u64,
+    warmup_tick: Option<u64>,
+    record_viz: bool,
+    keyframe_interval: u64,
+) -> PyResult<String> {
+    let model: des_ir::ModelIR = serde_json::from_str(model_json)
+        .map_err(|e| PyValueError::new_err(format!("invalid ModelIR JSON: {e}")))?;
+    let spec: des_ir::RequirementsSpec = serde_json::from_str(requirements_json)
+        .map_err(|e| PyValueError::new_err(format!("invalid RequirementsSpec JSON: {e}")))?;
+    let mut cfg = des_verify::VerificationConfig::multi_seed(stop_tick, num_seeds.max(1));
+    cfg.warmup_tick = warmup_tick;
+
+    let (report, viz_bundle) = if record_viz {
+        des_verify::verify_requirements_with_viz(&model, &spec, &cfg, keyframe_interval)
+    } else {
+        (des_verify::verify_requirements(&model, &spec, &cfg), None)
+    };
+
+    let out = serde_json::json!({
+        "report": report,
+        "viz_bundle": viz_bundle,
+    });
+    serde_json::to_string_pretty(&out)
+        .map_err(|e| PyValueError::new_err(format!("failed to serialize verification output: {e}")))
+}
+
+/// Deterministically renders a Mermaid `flowchart LR` diagram from `model_json` and optional `verification_json`.
+#[pyfunction]
+#[pyo3(signature = (model_json, verification_json=None, include_code_refs=true))]
+fn render_mermaid_diagram_json(
+    model_json: &str,
+    verification_json: Option<&str>,
+    include_code_refs: bool,
+) -> PyResult<String> {
+    let model: des_ir::ModelIR = serde_json::from_str(model_json)
+        .map_err(|e| PyValueError::new_err(format!("invalid ModelIR JSON: {e}")))?;
+    let verification: Option<des_ir::VerificationReport> = match verification_json {
+        Some(v) if !v.trim().is_empty() => Some(
+            serde_json::from_str(v)
+                .map_err(|e| PyValueError::new_err(format!("invalid VerificationReport JSON: {e}")))?,
+        ),
+        _ => None,
+    };
+    Ok(des_verify::render_mermaid_diagram(
+        &model,
+        verification.as_ref(),
+        include_code_refs,
+    ))
+}
+
 /// Python native extension module `des_framework._native`.
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -851,6 +909,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(validate_ir_json, m)?)?;
     m.add_function(wrap_pyfunction!(build_manufacturing_blueprint_json, m)?)?;
     m.add_function(wrap_pyfunction!(build_software_blueprint_json, m)?)?;
+    m.add_function(wrap_pyfunction!(verify_requirements_with_viz_json, m)?)?;
+    m.add_function(wrap_pyfunction!(render_mermaid_diagram_json, m)?)?;
     m.add_class::<PySimulation>()?;
     Ok(())
 }

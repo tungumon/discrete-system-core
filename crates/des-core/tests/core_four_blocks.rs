@@ -50,6 +50,8 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q".into(),
@@ -62,6 +64,8 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "proc".into(),
@@ -87,6 +91,8 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             },
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".into(),
@@ -95,6 +101,8 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -152,6 +160,8 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "p1".into(),
@@ -166,6 +176,8 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q_mid".into(),
@@ -178,6 +190,8 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "p2".into(),
@@ -192,6 +206,8 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".into(),
@@ -200,6 +216,8 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -298,6 +316,8 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             },
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q".into(),
@@ -313,6 +333,8 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "p".into(),
@@ -327,6 +349,8 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".into(),
@@ -335,6 +359,8 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![

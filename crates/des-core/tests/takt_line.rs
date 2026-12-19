@@ -35,6 +35,8 @@ fn build_takt_model(
             hooks: Default::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q_in".to_string(),
@@ -47,6 +49,8 @@ fn build_takt_model(
             hooks: Default::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "line".to_string(),
@@ -55,6 +59,8 @@ fn build_takt_model(
             hooks: Default::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".to_string(),
@@ -63,6 +69,8 @@ fn build_takt_model(
             hooks: Default::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     let mut edges = vec![
@@ -96,6 +104,8 @@ fn build_takt_model(
             hooks: Default::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         });
         edges.push(EdgeSpec {
             from_block: "line".to_string(),
@@ -565,6 +575,8 @@ fn takt_impossible_eol_and_downstream_blocked_hold() {
         hooks: Default::default(),
         enabled: true,
         layout: None,
+        description: None,
+        code_ref: None,
     });
     m.edges.retain(|e| !(e.from_block == "line" && e.to_block == "sink"));
     m.edges.push(EdgeSpec {

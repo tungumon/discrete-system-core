@@ -41,6 +41,8 @@ fn rejects_zero_time_feedback_cycle() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q".to_string(),
@@ -53,6 +55,8 @@ fn rejects_zero_time_feedback_cycle() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sp".to_string(),
@@ -63,6 +67,8 @@ fn rejects_zero_time_feedback_cycle() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".to_string(),
@@ -71,6 +77,8 @@ fn rejects_zero_time_feedback_cycle() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -130,6 +138,8 @@ fn allows_feedback_cycle_containing_processor() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q".to_string(),
@@ -142,6 +152,8 @@ fn allows_feedback_cycle_containing_processor() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "p".to_string(),
@@ -156,6 +168,8 @@ fn allows_feedback_cycle_containing_processor() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".to_string(),
@@ -164,6 +178,8 @@ fn allows_feedback_cycle_containing_processor() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -225,6 +241,8 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sz".to_string(),
@@ -237,6 +255,8 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "rl".to_string(),
@@ -248,6 +268,8 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".to_string(),
@@ -256,6 +278,8 @@ fn rejects_static_deadlock_when_seize_exceeds_pool_capacity() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![

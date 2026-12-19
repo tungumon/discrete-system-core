@@ -150,34 +150,70 @@ export const KpiPanel: React.FC<KpiPanelProps> = ({
       <h3>Selection Inspector</h3>
       <div className="inspector-box">
         {!selectedId && <p className="muted">Click any block, composite, or pool to inspect stats at t={state.tick}.</p>}
-        {selectedBlock && (
-          <dl className="kpi-grid">
-            <dt>Block</dt><dd>{selectedBlock.path}</dd>
-            <dt>State</dt><dd>{selectedBlock.state}</dd>
-            <dt>Occupancy</dt><dd>{selectedBlock.occupancy}{selectedBlock.capacity != null ? ` / ${selectedBlock.capacity}` : ""}</dd>
-            <dt>Entries / Exits</dt><dd>{selectedBlock.entries} / {selectedBlock.exits}</dd>
-            <dt>Utilization</dt><dd>{pct(selectedBlock.utilization)}</dd>
-            <dt>Effective efficiency</dt><dd>{pct(selectedBlock.effective_efficiency)}</dd>
-            <dt>Availability</dt><dd>{pct(selectedBlock.availability)}</dd>
-            <dt>OEE</dt><dd>{pct(selectedBlock.oee)}</dd>
-            <dt>Blocked ratio</dt><dd>{pct(selectedBlock.blocked_ratio)}</dd>
-            <dt>Starved ratio</dt><dd>{pct(selectedBlock.starved_ratio)}</dd>
-            <dt>Down ratio</dt><dd>{pct(selectedBlock.down_ratio)}</dd>
-            <dt>Avg latency</dt><dd>{selectedBlock.latency_avg != null ? selectedBlock.latency_avg.toFixed(1) : "—"}</dd>
-          </dl>
-        )}
-        {selectedModule && (
-          <dl className="kpi-grid">
-            <dt>Composite</dt><dd>{selectedModule.path}</dd>
-            <dt>Blocks</dt><dd>{selectedModule.blockCount}</dd>
-            <dt>Dominant state</dt><dd>{selectedModule.dominantState}</dd>
-            <dt>Total WIP</dt><dd>{selectedModule.totalOccupancy}</dd>
-            <dt>Avg utilization</dt><dd>{pct(selectedModule.avgUtilization)}</dd>
-            <dt>Avg effective efficiency</dt><dd>{pct(selectedModule.avgEffectiveEfficiency)}</dd>
-            <dt>Avg OEE</dt><dd>{pct(selectedModule.avgOee)}</dd>
-            <dt>Max blocked ratio</dt><dd>{pct(selectedModule.maxBlockedRatio)}</dd>
-          </dl>
-        )}
+        {selectedBlock && (() => {
+          const meta = bundle.topology.blocks.find((b) => b.path === selectedBlock.path);
+          return (
+            <>
+              <dl className="kpi-grid">
+                <dt>Block</dt><dd>{selectedBlock.path}</dd>
+                <dt>State</dt><dd>{selectedBlock.state}</dd>
+                <dt>Occupancy</dt><dd>{selectedBlock.occupancy}{selectedBlock.capacity != null ? ` / ${selectedBlock.capacity}` : ""}</dd>
+                <dt>Entries / Exits</dt><dd>{selectedBlock.entries} / {selectedBlock.exits}</dd>
+                <dt>Utilization</dt><dd>{pct(selectedBlock.utilization)}</dd>
+                <dt>Effective efficiency</dt><dd>{pct(selectedBlock.effective_efficiency)}</dd>
+                <dt>Availability</dt><dd>{pct(selectedBlock.availability)}</dd>
+                <dt>OEE</dt><dd>{pct(selectedBlock.oee)}</dd>
+                <dt>Blocked ratio</dt><dd>{pct(selectedBlock.blocked_ratio)}</dd>
+                <dt>Starved ratio</dt><dd>{pct(selectedBlock.starved_ratio)}</dd>
+                <dt>Down ratio</dt><dd>{pct(selectedBlock.down_ratio)}</dd>
+                <dt>Avg latency</dt><dd>{selectedBlock.latency_avg != null ? selectedBlock.latency_avg.toFixed(1) : "—"}</dd>
+              </dl>
+              {(meta?.description || meta?.code_ref) && (
+                <div data-testid="code-ref-card" className="code-ref-card">
+                  {meta.description && <p className="req-desc">{meta.description}</p>}
+                  {meta.code_ref && (
+                    <dl className="kpi-grid">
+                      {meta.code_ref.file && (<><dt>Code file</dt><dd><code>{meta.code_ref.file}</code></dd></>)}
+                      {meta.code_ref.symbol && (<><dt>Symbol</dt><dd><code>{meta.code_ref.symbol}</code></dd></>)}
+                      {meta.code_ref.route_or_event && (<><dt>Route / Event</dt><dd><code>{meta.code_ref.route_or_event}</code></dd></>)}
+                      {meta.code_ref.notes && (<><dt>Notes</dt><dd>{meta.code_ref.notes}</dd></>)}
+                    </dl>
+                  )}
+                </div>
+              )}
+            </>
+          );
+        })()}
+        {selectedModule && (() => {
+          const meta = bundle.module_tree.find((m) => m.path === selectedModule.path);
+          return (
+            <>
+              <dl className="kpi-grid">
+                <dt>Composite</dt><dd>{selectedModule.path}</dd>
+                <dt>Blocks</dt><dd>{selectedModule.blockCount}</dd>
+                <dt>Dominant state</dt><dd>{selectedModule.dominantState}</dd>
+                <dt>Total WIP</dt><dd>{selectedModule.totalOccupancy}</dd>
+                <dt>Avg utilization</dt><dd>{pct(selectedModule.avgUtilization)}</dd>
+                <dt>Avg effective efficiency</dt><dd>{pct(selectedModule.avgEffectiveEfficiency)}</dd>
+                <dt>Avg OEE</dt><dd>{pct(selectedModule.avgOee)}</dd>
+                <dt>Max blocked ratio</dt><dd>{pct(selectedModule.maxBlockedRatio)}</dd>
+              </dl>
+              {(meta?.description || meta?.code_ref) && (
+                <div data-testid="code-ref-card" className="code-ref-card">
+                  {meta.description && <p className="req-desc">{meta.description}</p>}
+                  {meta.code_ref && (
+                    <dl className="kpi-grid">
+                      {meta.code_ref.file && (<><dt>Code file</dt><dd><code>{meta.code_ref.file}</code></dd></>)}
+                      {meta.code_ref.symbol && (<><dt>Symbol</dt><dd><code>{meta.code_ref.symbol}</code></dd></>)}
+                      {meta.code_ref.route_or_event && (<><dt>Route / Event</dt><dd><code>{meta.code_ref.route_or_event}</code></dd></>)}
+                      {meta.code_ref.notes && (<><dt>Notes</dt><dd>{meta.code_ref.notes}</dd></>)}
+                    </dl>
+                  )}
+                </div>
+              )}
+            </>
+          );
+        })()}
         {selectedPool && (
           <dl className="kpi-grid">
             <dt>Pool</dt><dd>{selectedPool.key}</dd>

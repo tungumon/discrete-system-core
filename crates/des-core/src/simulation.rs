@@ -171,6 +171,8 @@ struct BlockRuntime {
     behavior: BlockBehavior,
     stats: BlockStats,
     layout: Option<LayoutHint>,
+    description: Option<String>,
+    code_ref: Option<des_ir::CodeRef>,
 }
 
 impl BlockRuntime {
@@ -403,6 +405,15 @@ pub struct Simulation {
     model_name: String,
     calendar_anchor: Option<CalendarAnchor>,
     viz_recorder: Option<VizRecorder>,
+    sink_invariants: BTreeMap<String, Vec<SinkInvariantTracker>>,
+}
+
+#[derive(Clone, Debug)]
+struct SinkInvariantTracker {
+    id: String,
+    predicate: Expr,
+    matched: u64,
+    total: u64,
 }
 
 impl Simulation {
@@ -666,6 +677,8 @@ impl Simulation {
                 behavior,
                 stats: BlockStats::new(BlockStateKind::Idle),
                 layout: b.layout,
+                description: b.description.clone(),
+                code_ref: b.code_ref.clone(),
             };
             let initial_state = runtime.compute_state();
             runtime.stats = BlockStats::new(initial_state);
@@ -729,10 +742,50 @@ impl Simulation {
             model_name: model.name.clone(),
             calendar_anchor: model.calendar_anchor.clone(),
             viz_recorder: None,
+            sink_invariants: BTreeMap::new(),
         };
         sim.rebuild_subscriptions();
         sim.arm_initial_failures();
         Ok(sim)
+    }
+
+    /// Registers a compiled boolean invariant `predicate` to be evaluated on every entity
+    /// exiting the sink at `sink_path` (evaluated in O(1) memory with zero polling).
+    pub fn register_sink_invariant(
+        &mut self,
+        sink_path: impl Into<String>,
+        id: impl Into<String>,
+        predicate: Expr,
+    ) {
+        self.sink_invariants
+            .entry(sink_path.into())
+            .or_default()
+            .push(SinkInvariantTracker {
+                id: id.into(),
+                predicate,
+                matched: 0,
+                total: 0,
+            });
+    }
+
+    /// Returns `(matched, total)` counts for a registered sink invariant, or `None` if unregistered.
+    pub fn sink_invariant_counts(&self, sink_path: &str, id: &str) -> Option<(u64, u64)> {
+        self.sink_invariants
+            .get(sink_path)?
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| (t.matched, t.total))
+    }
+
+    /// Returns the pass ratio `matched / total` in `[0.0, 1.0]` for a registered sink invariant,
+    /// or `None` if unregistered or if zero entities exited the sink.
+    pub fn sink_invariant_ratio(&self, sink_path: &str, id: &str) -> Option<f64> {
+        let (matched, total) = self.sink_invariant_counts(sink_path, id)?;
+        if total == 0 {
+            None
+        } else {
+            Some(matched as f64 / total as f64)
+        }
     }
 
     /// Enables keyframe-indexed, scoped post-run `VizBundle` recording without adding FEL polling events.
@@ -773,6 +826,8 @@ impl Simulation {
                     capacity: b.capacity_opt(),
                     layout: b.layout,
                     ports,
+                    description: b.description.clone(),
+                    code_ref: b.code_ref.clone(),
                 }
             })
             .collect();
@@ -820,6 +875,8 @@ impl Simulation {
                 }),
                 child_modules: m.child_modules.clone(),
                 direct_blocks: m.direct_blocks.clone(),
+                description: m.description.clone(),
+                code_ref: m.code_ref.clone(),
             })
             .collect();
 
@@ -1139,6 +1196,12 @@ impl Simulation {
         }
         for p in self.pools.iter_mut() {
             p.reset_stats(at_tick);
+        }
+        for trackers in self.sink_invariants.values_mut() {
+            for t in trackers {
+                t.matched = 0;
+                t.total = 0;
+            }
         }
     }
 
@@ -2288,8 +2351,15 @@ impl Simulation {
         let mut proc_start: Option<(Expr, Entity)> = None;
         let mut queue_timeout_start: Option<(Expr, EntityId, BTreeMap<String, Value>)> = None;
         let mut takt_entry: Option<Entity> = None;
+        struct ExitedSinkEntity {
+            entity_id: u64,
+            block: String,
+            sink_id: BlockId,
+            sink_mod: ModuleId,
+            attrs: BTreeMap<String, Value>,
+        }
         let mut released_pool: Option<(PoolId, Vec<WaiterTarget>)> = None;
-        let mut exited_entity: Option<(u64, String)> = None;
+        let mut exited_entity: Option<ExitedSinkEntity> = None;
         let mut seized_pool: Option<PoolId> = None;
 
         if let Some(b) = self.blocks.get_mut(to_id.0 as usize) {
@@ -2309,7 +2379,13 @@ impl Simulation {
                 }
                 BlockBehavior::Sink(s) => {
                     s.count += 1;
-                    exited_entity = Some((entity.id().0, b.path.clone()));
+                    exited_entity = Some(ExitedSinkEntity {
+                        entity_id: entity.id().0,
+                        block: b.path.clone(),
+                        sink_id: b.id,
+                        sink_mod: b.module,
+                        attrs: entity.attrs().clone(),
+                    });
                     s.exited.push(entity.snapshot_at_exit(now));
                     b.stats.record_exit(0);
                 }
@@ -2425,16 +2501,38 @@ impl Simulation {
                 BlockBehavior::Source(_) => {}
             }
         }
-        if let Some((entity_id, block)) = exited_entity {
+        if let Some(ExitedSinkEntity {
+            entity_id,
+            block,
+            sink_id,
+            sink_mod,
+            attrs,
+        }) = exited_entity
+        {
             if let Some(viz) = self.viz_recorder.as_mut() {
                 viz.record_event(
                     now.0,
                     VizEventDelta::EntityExited {
                         tick: now.0,
                         entity_id,
-                        block,
+                        block: block.clone(),
                     },
                 );
+            }
+            if let Some(trackers) = self.sink_invariants.get(&block).cloned() {
+                let mut results = Vec::with_capacity(trackers.len());
+                for tracker in &trackers {
+                    let val = self.eval_for(sink_id, sink_mod, &tracker.predicate, Some(&attrs));
+                    results.push(matches!(val, Value::Bool(true)));
+                }
+                if let Some(live) = self.sink_invariants.get_mut(&block) {
+                    for (tracker, passed) in live.iter_mut().zip(results) {
+                        tracker.total += 1;
+                        if passed {
+                            tracker.matched += 1;
+                        }
+                    }
+                }
             }
         }
         if let Some(pid) = seized_pool {

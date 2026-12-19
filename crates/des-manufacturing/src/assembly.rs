@@ -124,6 +124,8 @@ impl AssemblyStationBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "proc".to_string(),
@@ -138,6 +140,8 @@ impl AssemblyStationBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![edge("comb", "out", "proc", "in")],

@@ -197,6 +197,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "q".into(),
@@ -216,6 +218,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sz".into(),
@@ -224,6 +228,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "p1".into(),
@@ -253,6 +259,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 },
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "rl".into(),
@@ -261,6 +269,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -269,6 +279,8 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

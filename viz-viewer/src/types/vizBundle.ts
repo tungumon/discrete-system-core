@@ -1,3 +1,12 @@
+import type { VerificationReport } from "./verificationReport";
+
+export interface CodeRef {
+  file?: string | null;
+  symbol?: string | null;
+  route_or_event?: string | null;
+  notes?: string | null;
+}
+
 export type BlockStateKind =
   | "idle"
   | "busy"
@@ -41,6 +50,8 @@ export interface VizTopologyBlock {
   capacity?: number | null;
   layout?: LayoutHint | null;
   ports: string[];
+  description?: string | null;
+  code_ref?: CodeRef | null;
 }
 
 export interface VizTopology {
@@ -55,6 +66,8 @@ export interface ModuleNode {
   parent?: string | null;
   child_modules: string[];
   direct_blocks: string[];
+  description?: string | null;
+  code_ref?: CodeRef | null;
 }
 
 export interface VizBlockSnapshot {
@@ -178,4 +191,5 @@ export interface VizBundle {
   keyframes: VizKeyframe[];
   events: VizEventDelta[];
   kpi_series: KpiTimePoint[];
+  verification?: VerificationReport | null;
 }

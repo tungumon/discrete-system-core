@@ -644,6 +644,24 @@
         "ports"
       ],
       "properties": {
+        "code_ref": {
+          "description": "Optional source-code traceability link for software/engineering workflows.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/CodeRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "description": "Optional human-readable description of this workflow step.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "enabled": {
           "description": "Initial enabled state at tick `0`.",
           "default": true,
@@ -790,6 +808,40 @@
           ]
         }
       ]
+    },
+    "CodeRef": {
+      "description": "Optional source-code traceability reference linking a workflow block to application code.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "Repository-relative file path (e.g. `\"src/auth/login.ts\"`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "description": "Optional design notes or implementation guidance for agents/engineers.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "route_or_event": {
+          "description": "HTTP route, RPC method, or event/topic name (e.g. `\"POST /api/login\"`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "symbol": {
+          "description": "Function, class, or handler symbol name (e.g. `\"verifyPassword\"`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     },
     "CombinerMode": {
       "description": "Mode controlling how a `Combiner` merges required input entities.",

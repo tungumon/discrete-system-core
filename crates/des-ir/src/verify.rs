@@ -95,8 +95,8 @@ pub enum RequirementTarget {
     },
 }
 
-/// Quantitative metric evaluated on a [`RequirementTarget`].
-#[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize, JsonSchema)]
+/// Quantitative or behavioral metric evaluated on a [`RequirementTarget`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RequirementMetric {
     // --- End-to-end entity timing (System / Sink) ---
@@ -162,6 +162,14 @@ pub enum RequirementMetric {
     ContentionCount,
     /// Average waitlist delay for queued resource seizes in ticks.
     AvgWaitTicks,
+
+    // --- Behavioral / functional correctness invariants (Sink) ---
+    /// Fraction (`0.0..=1.0`) of entities exiting the targeted `Sink` that satisfy
+    /// the compiled boolean `predicate` expression.
+    SinkAttrInvariant {
+        /// Compiled boolean `Expr` evaluated against each entity exiting the sink.
+        predicate: crate::Expr,
+    },
 }
 
 /// A single formal requirement to verify against simulation output.

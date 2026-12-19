@@ -37,6 +37,8 @@ fn base_takt_model(takt_spec: TaktLineSpec, with_exception_port: bool) -> ModelI
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "line".to_string(),
@@ -45,6 +47,8 @@ fn base_takt_model(takt_spec: TaktLineSpec, with_exception_port: bool) -> ModelI
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".to_string(),
@@ -53,6 +57,8 @@ fn base_takt_model(takt_spec: TaktLineSpec, with_exception_port: bool) -> ModelI
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

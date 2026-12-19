@@ -34,6 +34,8 @@ fn make_single_proc_model(
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "q".into(),
@@ -46,6 +48,8 @@ fn make_single_proc_model(
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "proc".into(),
@@ -68,6 +72,8 @@ fn make_single_proc_model(
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".into(),
@@ -76,6 +82,8 @@ fn make_single_proc_model(
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     let mut edges = vec![
@@ -91,6 +99,8 @@ fn make_single_proc_model(
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         });
         edges.push(EdgeSpec {
             from_block: "proc".into(),
@@ -157,6 +167,8 @@ fn finish_current_defers_off_shift_until_active_job_completes() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "proc".into(),
@@ -171,6 +183,8 @@ fn finish_current_defers_off_shift_until_active_job_completes() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -179,6 +193,8 @@ fn finish_current_defers_off_shift_until_active_job_completes() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -231,6 +247,8 @@ fn abort_and_requeue_restarts_entity_after_recovery() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "proc".into(),
@@ -245,6 +263,8 @@ fn abort_and_requeue_restarts_entity_after_recovery() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -253,6 +273,8 @@ fn abort_and_requeue_restarts_entity_after_recovery() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

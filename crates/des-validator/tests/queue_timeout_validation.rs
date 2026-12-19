@@ -35,6 +35,8 @@ fn queue_timeout_model(timeout: Option<Expr>, with_exception_port: bool) -> Mode
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "q".to_string(),
@@ -47,6 +49,8 @@ fn queue_timeout_model(timeout: Option<Expr>, with_exception_port: bool) -> Mode
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".to_string(),
@@ -55,6 +59,8 @@ fn queue_timeout_model(timeout: Option<Expr>, with_exception_port: bool) -> Mode
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

@@ -84,6 +84,17 @@
           "$ref": "#/definitions/VizTopology"
         }
       ]
+    },
+    "verification": {
+      "description": "Optional embedded formal verification report for single-file viewer rendering.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/VerificationReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "definitions": {
@@ -141,6 +152,72 @@
         }
       ]
     },
+    "BottleneckFinding": {
+      "description": "Ranked diagnostic finding attributing a process constraint or bottleneck.",
+      "type": "object",
+      "required": [
+        "kind",
+        "metrics",
+        "path",
+        "primary_symptom",
+        "recommendation",
+        "severity_score"
+      ],
+      "properties": {
+        "kind": {
+          "description": "Whether this bottleneck is a block or a resource pool.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BottleneckKind"
+            }
+          ]
+        },
+        "metrics": {
+          "description": "Supporting numeric metrics for this bottleneck.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "path": {
+          "description": "Hierarchical block path or resolved pool key.",
+          "type": "string"
+        },
+        "primary_symptom": {
+          "description": "Primary observed symptom (e.g. `\"high_utilization\"`, `\"resource_contention\"`, `\"downstream_blocking\"`, `\"queue_buildup\"`, `\"downtime\"`).",
+          "type": "string"
+        },
+        "recommendation": {
+          "description": "Actionable design recommendation for an agent or process owner.",
+          "type": "string"
+        },
+        "severity_score": {
+          "description": "Normalized severity score (`0.0..=1.0`, higher = more severe).",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "BottleneckKind": {
+      "description": "Kind of entity identified as a process bottleneck.",
+      "oneOf": [
+        {
+          "description": "A primitive flow block (e.g. `Processor`, `Queue`, `TaktLine`).",
+          "type": "string",
+          "enum": [
+            "block"
+          ]
+        },
+        {
+          "description": "A shared `ResourcePool`.",
+          "type": "string",
+          "enum": [
+            "pool"
+          ]
+        }
+      ]
+    },
     "CalendarAnchor": {
       "description": "Optional wall-clock anchor mapping integer ticks to UTC calendar dates and times.",
       "type": "object",
@@ -159,6 +236,40 @@
             {
               "$ref": "#/definitions/TickUnit"
             }
+          ]
+        }
+      }
+    },
+    "CodeRef": {
+      "description": "Optional source-code traceability reference linking a workflow block to application code.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "Repository-relative file path (e.g. `\"src/auth/login.ts\"`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "description": "Optional design notes or implementation guidance for agents/engineers.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "route_or_event": {
+          "description": "HTTP route, RPC method, or event/topic name (e.g. `\"POST /api/login\"`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "symbol": {
+          "description": "Function, class, or handler symbol name (e.g. `\"verifyPassword\"`).",
+          "type": [
+            "string",
+            "null"
           ]
         }
       }
@@ -274,6 +385,85 @@
         }
       }
     },
+    "LeadTimeSummary": {
+      "description": "System-wide end-to-end entity lead-time breakdown averaged across seeds.",
+      "type": "object",
+      "required": [
+        "avg_exits_per_seed"
+      ],
+      "properties": {
+        "avg_exits_per_seed": {
+          "description": "Average number of exited entities per seed.",
+          "type": "number",
+          "format": "double"
+        },
+        "blocked_ratio": {
+          "description": "Fraction of lead time spent blocked waiting for downstream capacity.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "lead_time_avg": {
+          "description": "Mean end-to-end lead time in ticks across exited entities.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "lead_time_max": {
+          "description": "Worst-case maximum lead time observed across all seeds.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "lead_time_p50": {
+          "description": "Mean p50 lead time in ticks across seeds.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "lead_time_p95": {
+          "description": "Mean p95 lead time in ticks across seeds.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "makespan_avg": {
+          "description": "Mean makespan (last entity exit tick) across seeds.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "value_add_ratio": {
+          "description": "Fraction of lead time spent in active value-add processing.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "wait_ratio": {
+          "description": "Fraction of lead time spent waiting in queues/combiners/seize waitlists.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      }
+    },
     "ModuleNode": {
       "description": "Hierarchical composite module node enabling viewer drill-down and breadcrumbs.",
       "type": "object",
@@ -295,6 +485,24 @@
             "type": "string"
           }
         },
+        "code_ref": {
+          "description": "Optional source-code traceability reference propagated from the composite `BlockSpec`.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/CodeRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "description": "Optional human-readable description propagated from the composite `BlockSpec`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "direct_blocks": {
           "description": "Direct primitive block paths owned by this module.",
           "type": "array",
@@ -315,6 +523,144 @@
           "type": "string"
         }
       }
+    },
+    "RequirementResult": {
+      "description": "Evaluation result for a single [`Requirement`].",
+      "type": "object",
+      "required": [
+        "description",
+        "explanation",
+        "id",
+        "seed_pass_rate",
+        "severity",
+        "status",
+        "target_value"
+      ],
+      "properties": {
+        "description": {
+          "description": "Human-readable description.",
+          "type": "string"
+        },
+        "explanation": {
+          "description": "Concise human- and agent-readable explanation of the verdict.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Requirement identifier.",
+          "type": "string"
+        },
+        "margin": {
+          "description": "Signed margin relative to target (positive means headroom, negative means shortfall/overage).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "observed_max": {
+          "description": "Maximum observed value across seeds.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "observed_mean": {
+          "description": "Mean observed value across seeds (`None` if data missing).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "observed_min": {
+          "description": "Minimum observed value across seeds.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "observed_p95": {
+          "description": "95th percentile observed value across seeds.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "seed_pass_rate": {
+          "description": "Fraction of seeds (`0.0..=1.0`) that individually passed.",
+          "type": "number",
+          "format": "double"
+        },
+        "severity": {
+          "description": "Requirement severity.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RequirementSeverity"
+            }
+          ]
+        },
+        "status": {
+          "description": "Evaluation outcome.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RequirementStatus"
+            }
+          ]
+        },
+        "target_value": {
+          "description": "Target threshold value.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "RequirementSeverity": {
+      "description": "Severity of a requirement when computing the overall verification verdict.",
+      "oneOf": [
+        {
+          "description": "Hard requirement: failure marks the overall verification report as `fail`.",
+          "type": "string",
+          "enum": [
+            "must"
+          ]
+        },
+        {
+          "description": "Advisory / stretch goal: reported in the scorecard without failing overall verification.",
+          "type": "string",
+          "enum": [
+            "should"
+          ]
+        }
+      ]
+    },
+    "RequirementStatus": {
+      "description": "Per-requirement pass/fail status.",
+      "oneOf": [
+        {
+          "description": "Requirement satisfied.",
+          "type": "string",
+          "enum": [
+            "pass"
+          ]
+        },
+        {
+          "description": "Requirement not satisfied.",
+          "type": "string",
+          "enum": [
+            "fail"
+          ]
+        },
+        {
+          "description": "Target or metric was missing/unavailable (e.g. unknown block path or zero exited entities).",
+          "type": "string",
+          "enum": [
+            "missing_data"
+          ]
+        }
+      ]
     },
     "TickUnit": {
       "description": "Physical duration represented by a single integer simulation tick.",
@@ -355,6 +701,175 @@
           ]
         }
       ]
+    },
+    "VerificationReport": {
+      "description": "Complete formal verification report comparing a simulated process against [`RequirementsSpec`].",
+      "type": "object",
+      "required": [
+        "bottlenecks",
+        "model_name",
+        "overall_status",
+        "results",
+        "seeds",
+        "spec_name",
+        "static_valid",
+        "stop_tick",
+        "summary"
+      ],
+      "properties": {
+        "bottlenecks": {
+          "description": "Ranked top process bottlenecks and actionable improvement levers.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BottleneckFinding"
+          }
+        },
+        "lead_time_summary": {
+          "description": "System-wide end-to-end lead-time breakdown (if simulation ran).",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/LeadTimeSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_name": {
+          "description": "Name of the evaluated `ModelIR`.",
+          "type": "string"
+        },
+        "overall_status": {
+          "description": "Overall verification verdict.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/VerificationStatus"
+            }
+          ]
+        },
+        "results": {
+          "description": "Per-requirement evaluation results.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RequirementResult"
+          }
+        },
+        "seeds": {
+          "description": "Deterministic seeds executed.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0.0
+          }
+        },
+        "spec_name": {
+          "description": "Name of the evaluated `RequirementsSpec`.",
+          "type": "string"
+        },
+        "static_diagnostics": {
+          "description": "Static validation diagnostics (serialized as JSON objects for schema decoupling).",
+          "default": [],
+          "type": "array",
+          "items": true
+        },
+        "static_valid": {
+          "description": "Whether the model passed static validation (`des-validator`).",
+          "type": "boolean"
+        },
+        "stop_tick": {
+          "description": "Simulation horizon in ticks.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "summary": {
+          "description": "Aggregate pass/fail counts.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/VerificationSummary"
+            }
+          ]
+        },
+        "warmup_tick": {
+          "description": "Optional warm-up reset tick.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      }
+    },
+    "VerificationStatus": {
+      "description": "Overall verification status across a `RequirementsSpec`.",
+      "oneOf": [
+        {
+          "description": "Model passed static validation and all `must` requirements passed.",
+          "type": "string",
+          "enum": [
+            "pass"
+          ]
+        },
+        {
+          "description": "Model ran, but one or more `must` requirements failed.",
+          "type": "string",
+          "enum": [
+            "fail"
+          ]
+        },
+        {
+          "description": "Model failed static validation and could not be simulated.",
+          "type": "string",
+          "enum": [
+            "static_error"
+          ]
+        }
+      ]
+    },
+    "VerificationSummary": {
+      "description": "Summary counts of evaluated requirements.",
+      "type": "object",
+      "required": [
+        "must_failed",
+        "must_passed",
+        "should_failed",
+        "should_passed",
+        "total"
+      ],
+      "properties": {
+        "must_failed": {
+          "description": "Hard (`must`) requirements failed or missing data.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "must_passed": {
+          "description": "Hard (`must`) requirements passed.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "should_failed": {
+          "description": "Advisory (`should`) requirements failed or missing data.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "should_passed": {
+          "description": "Advisory (`should`) requirements passed.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "total": {
+          "description": "Total requirements evaluated.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        }
+      }
     },
     "VizBlockSnapshot": {
       "description": "Point-in-time snapshot of a block stored inside a [`VizKeyframe`].",
@@ -1013,6 +1528,24 @@
           ],
           "format": "uint32",
           "minimum": 0.0
+        },
+        "code_ref": {
+          "description": "Optional source-code traceability reference propagated from `BlockSpec`.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/CodeRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "description": "Optional human-readable description propagated from `BlockSpec`.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "kind": {
           "description": "Block kind string (`source`, `queue`, `processor`, `sink`, `combiner`, `splitter`, `seize`, `release`).",

@@ -32,6 +32,8 @@ fn simple_model(interarrival: u64, proc_dur: u64, max_entities: u64) -> ModelIR 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "q".into(),
@@ -44,6 +46,8 @@ fn simple_model(interarrival: u64, proc_dur: u64, max_entities: u64) -> ModelIR 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "proc".into(),
@@ -58,6 +62,8 @@ fn simple_model(interarrival: u64, proc_dur: u64, max_entities: u64) -> ModelIR 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -66,6 +72,8 @@ fn simple_model(interarrival: u64, proc_dur: u64, max_entities: u64) -> ModelIR 
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -123,6 +131,8 @@ fn entity_lead_time_breaks_down_value_add_wait_and_blocked() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "q".into(),
@@ -131,6 +141,8 @@ fn entity_lead_time_breaks_down_value_add_wait_and_blocked() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "p1".into(),
@@ -139,6 +151,8 @@ fn entity_lead_time_breaks_down_value_add_wait_and_blocked() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "p2".into(),
@@ -147,6 +161,8 @@ fn entity_lead_time_breaks_down_value_add_wait_and_blocked() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -155,6 +171,8 @@ fn entity_lead_time_breaks_down_value_add_wait_and_blocked() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

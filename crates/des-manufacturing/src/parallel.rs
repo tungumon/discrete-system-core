@@ -160,6 +160,8 @@ impl ParallelStationBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "merge_q".to_string(),
@@ -172,6 +174,8 @@ impl ParallelStationBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ];
 
@@ -192,6 +196,8 @@ impl ParallelStationBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
         }
 
@@ -219,6 +225,8 @@ impl ParallelStationBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
 
             if let Some(op_pool) = lane.operator_pool {
@@ -235,6 +243,8 @@ impl ParallelStationBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 });
                 blocks.push(BlockSpec {
                     id: rel_id.clone(),
@@ -246,6 +256,8 @@ impl ParallelStationBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 });
                 edges.push(edge("in_q", "out", &seize_id, "in"));
                 edges.push(edge(&seize_id, "out", &proc_id, "in"));

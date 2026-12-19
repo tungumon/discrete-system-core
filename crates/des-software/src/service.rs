@@ -166,6 +166,8 @@ impl AppServiceBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "worker".to_string(),
@@ -180,6 +182,8 @@ impl AppServiceBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ];
 
@@ -199,6 +203,8 @@ impl AppServiceBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             blocks.push(BlockSpec {
                 id: "release_thread".to_string(),
@@ -210,6 +216,8 @@ impl AppServiceBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("ingress_q", "out", "seize_thread", "in"));
             edges.push(edge("seize_thread", "out", "worker", "in"));

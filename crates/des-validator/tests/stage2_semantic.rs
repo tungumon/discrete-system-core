@@ -57,6 +57,8 @@ fn rejects_undeclared_global_variable_import_in_composite() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             }],
             edges: vec![],
             external_ports: vec![PortSpec::input("in"), PortSpec::output("out")],
@@ -87,6 +89,8 @@ fn rejects_undeclared_global_variable_import_in_composite() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "cell_a".to_string(),
@@ -97,6 +101,8 @@ fn rejects_undeclared_global_variable_import_in_composite() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".to_string(),
@@ -105,6 +111,8 @@ fn rejects_undeclared_global_variable_import_in_composite() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -174,6 +182,8 @@ fn rejects_expression_type_errors_entity_mismatch_and_bad_quantities() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "proc".to_string(),
@@ -191,6 +201,8 @@ fn rejects_expression_type_errors_entity_mismatch_and_bad_quantities() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".to_string(),
@@ -199,6 +211,8 @@ fn rejects_expression_type_errors_entity_mismatch_and_bad_quantities() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![
@@ -252,6 +266,8 @@ fn flags_unbalanced_seize_without_reachable_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sz".to_string(),
@@ -264,6 +280,8 @@ fn flags_unbalanced_seize_without_reachable_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
         BlockSpec {
             id: "sink".to_string(),
@@ -272,6 +290,8 @@ fn flags_unbalanced_seize_without_reachable_release() {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         },
     ];
     model.edges = vec![

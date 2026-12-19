@@ -118,6 +118,8 @@ impl HumanTaskBuilder {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         }];
 
         let mut edges = Vec::new();
@@ -136,6 +138,8 @@ impl HumanTaskBuilder {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         };
 
         let exit_block = if let Some(pool) = self.role_pool {
@@ -151,6 +155,8 @@ impl HumanTaskBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             blocks.push(proc_block);
             blocks.push(BlockSpec {
@@ -163,6 +169,8 @@ impl HumanTaskBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("inbox", "out", "seize", "in"));
             edges.push(edge("seize", "out", "work", "in"));
@@ -286,6 +294,8 @@ impl ApprovalGateBuilder {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         }];
         let mut edges = Vec::new();
         let mut pool_imports = Vec::new();
@@ -315,6 +325,8 @@ impl ApprovalGateBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             blocks.push(BlockSpec {
                 id: "review".to_string(),
@@ -329,6 +341,8 @@ impl ApprovalGateBuilder {
                 hooks: review_hooks,
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             blocks.push(BlockSpec {
                 id: "release".to_string(),
@@ -337,6 +351,8 @@ impl ApprovalGateBuilder {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("inbox", "out", "seize", "in"));
             edges.push(edge("seize", "out", "review", "in"));
@@ -356,6 +372,8 @@ impl ApprovalGateBuilder {
                 hooks: review_hooks,
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             });
             edges.push(edge("inbox", "out", "review", "in"));
             "review"
@@ -372,6 +390,8 @@ impl ApprovalGateBuilder {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         });
         blocks.push(BlockSpec {
             id: "rejected_q".to_string(),
@@ -384,6 +404,8 @@ impl ApprovalGateBuilder {
             hooks: BlockHooks::default(),
             enabled: true,
             layout: None,
+            description: None,
+            code_ref: None,
         });
 
         edges.push(edge(router_block, "out", "approved_q", "in"));
@@ -474,6 +496,8 @@ impl BatchStepBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "proc".to_string(),
@@ -488,6 +512,8 @@ impl BatchStepBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "unpack".to_string(),
@@ -498,6 +524,8 @@ impl BatchStepBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![
@@ -607,6 +635,8 @@ impl PriorityTriageBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "expedite_q".to_string(),
@@ -619,6 +649,8 @@ impl PriorityTriageBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
                 BlockSpec {
                     id: "standard_q".to_string(),
@@ -631,6 +663,8 @@ impl PriorityTriageBuilder {
                     hooks: BlockHooks::default(),
                     enabled: true,
                     layout: None,
+                    description: None,
+                    code_ref: None,
                 },
             ],
             edges: vec![

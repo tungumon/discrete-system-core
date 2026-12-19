@@ -90,6 +90,8 @@ fn human_task_and_approval_gate_simulate_and_verify_with_rework_loop() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "draft".to_string(),
@@ -100,6 +102,8 @@ fn human_task_and_approval_gate_simulate_and_verify_with_rework_loop() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "approval".to_string(),
@@ -114,6 +118,8 @@ fn human_task_and_approval_gate_simulate_and_verify_with_rework_loop() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "signed".to_string(),
@@ -122,6 +128,8 @@ fn human_task_and_approval_gate_simulate_and_verify_with_rework_loop() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
@@ -231,6 +239,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "triage".to_string(),
@@ -245,6 +255,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "batch".to_string(),
@@ -255,6 +267,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "done_fast".to_string(),
@@ -263,6 +277,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "done_std".to_string(),
@@ -271,6 +287,8 @@ fn batch_step_and_priority_triage_validate_and_simulate() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

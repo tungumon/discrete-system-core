@@ -34,6 +34,13 @@ fn viz_bundle_round_trip_and_schema_sync() {
                 capacity: Some(1),
                 layout: Some(LayoutHint { x: 100.0, y: 200.0 }),
                 ports: vec!["in".to_string(), "out".to_string()],
+                description: Some("Process step".to_string()),
+                code_ref: Some(des_ir::CodeRef {
+                    file: Some("src/worker.rs".to_string()),
+                    symbol: Some("handle_item".to_string()),
+                    route_or_event: None,
+                    notes: None,
+                }),
             }],
             edges: vec![EdgeSpec {
                 from_block: "src".to_string(),
@@ -50,6 +57,8 @@ fn viz_bundle_round_trip_and_schema_sync() {
             parent: None,
             child_modules: vec![],
             direct_blocks: vec!["proc".to_string()],
+            description: None,
+            code_ref: None,
         }],
         keyframes: vec![VizKeyframe {
             tick: 0,
@@ -97,6 +106,7 @@ fn viz_bundle_round_trip_and_schema_sync() {
             avg_latency: Some(20.0),
             block_utilization: kpis,
         }],
+        verification: None,
     };
 
     let json_a = serde_json::to_string_pretty(&bundle).expect("serialize");
@@ -110,4 +120,39 @@ fn viz_bundle_round_trip_and_schema_sync() {
         .join("../../docs/schema/viz-bundle.schema.json");
     let file_schema = fs::read_to_string(&schema_path).expect("read viz-bundle.schema.json");
     assert_eq!(schema, file_schema, "docs/schema/viz-bundle.schema.json is out of sync");
+}
+
+#[test]
+fn sink_attr_invariant_roundtrips_cleanly() {
+    use des_ir::{
+        BinaryOp, ComparisonOp, Expr, ReplicationRule, Requirement, RequirementMetric,
+        RequirementSeverity, RequirementTarget, RequirementsSpec,
+    };
+
+    let spec = RequirementsSpec {
+        name: "auth_invariants".to_string(),
+        description: None,
+        requirements: vec![Requirement {
+            id: "REQ-MFA".to_string(),
+            description: "All authenticated sessions must pass MFA".to_string(),
+            target: RequirementTarget::Sink {
+                path: "authenticated".to_string(),
+            },
+            metric: RequirementMetric::SinkAttrInvariant {
+                predicate: Expr::binary(
+                    BinaryOp::Eq,
+                    Expr::entity_attr("mfa_verified"),
+                    Expr::lit_bool(true),
+                ),
+            },
+            op: ComparisonOp::Gte,
+            target_value: 1.0,
+            tolerance: None,
+            replication: ReplicationRule::AllSeeds,
+            severity: RequirementSeverity::Must,
+        }],
+    };
+    let json = serde_json::to_string_pretty(&spec).expect("serialize");
+    let decoded: RequirementsSpec = serde_json::from_str(&json).expect("deserialize");
+    assert_eq!(spec, decoded);
 }

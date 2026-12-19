@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Sequence
 
-SKILL_NAMES = ("des-setup", "des-author", "des-process-designer")
+SKILL_NAMES = ("des-setup", "des-author", "des-process-designer", "des-software-workflow")
 TARGET_SKILL_DIRS: dict[str, str] = {
     "antigravity": ".agents/skills",
     "claude-code": ".claude/skills",
@@ -227,8 +229,168 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     p_diag.set_defaults(func=_cmd_diagram)
 
+    p_wf = sub.add_parser(
+        "workflow",
+        help="Verify and continuously visualize ModelIR workflows against RequirementsSpec",
+    )
+    wf_sub = p_wf.add_subparsers(dest="workflow_command", required=True)
+    for wf_name, wf_help, wf_func in (
+        ("check", "Validate, verify, and emit deterministic VizBundle/Mermaid outputs once", _cmd_workflow_check),
+        ("watch", "Watch model/requirements files and continuously re-verify + refresh VizBundle/Mermaid", _cmd_workflow_watch),
+    ):
+        pw = wf_sub.add_parser(wf_name, help=wf_help)
+        pw.add_argument("model", help="Path to ModelIR JSON file")
+        pw.add_argument("-r", "--requirements", required=True, help="Path to RequirementsSpec JSON file")
+        pw.add_argument("--stop-tick", type=int, default=2000, help="Simulation horizon in ticks (default: 2000)")
+        pw.add_argument("--seeds", type=int, default=1, help="Number of deterministic seeds (default: 1)")
+        pw.add_argument("--warmup-tick", type=int, default=None, help="Optional warm-up tick")
+        pw.add_argument("--viz-out", default=None, help="Optional path to atomically write combined VizBundle JSON")
+        pw.add_argument("--mermaid-out", default=None, help="Optional path to atomically write Mermaid .mmd diagram")
+        pw.add_argument("--keyframe-interval", type=int, default=100, help="VizBundle keyframe interval (default: 100)")
+        pw.add_argument("--no-code-refs", action="store_true", help="Omit code_ref labels from Mermaid output")
+        if wf_name == "watch":
+            pw.add_argument("--interval-ms", type=int, default=500, help="Polling interval in ms (default: 500)")
+        pw.set_defaults(func=wf_func)
+
     ns = parser.parse_args(argv)
     return int(ns.func(ns))
+
+
+def _atomic_write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.tmp")
+    tmp.write_text(content, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _call_mcp_tool(tool_name: str, arguments: dict[str, object]) -> dict[str, object]:
+    req = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": tool_name, "arguments": arguments},
+    })
+    res = subprocess.run(
+        ["des-mcp"],
+        input=req + "\n",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0 or not res.stdout.strip():
+        raise RuntimeError(f"des-mcp invocation failed: {res.stderr.strip()}")
+    resp = json.loads(res.stdout.strip().splitlines()[-1])
+    if "error" in resp:
+        raise RuntimeError(f"des-mcp error: {resp['error']}")
+    text = resp["result"]["content"][0]["text"]
+    return json.loads(text)
+
+
+def _run_workflow_once(args: argparse.Namespace) -> int:
+    model_path = Path(args.model)
+    req_path = Path(args.requirements)
+    model_str = model_path.read_text(encoding="utf-8")
+    req_str = req_path.read_text(encoding="utf-8")
+
+    report: dict[str, object]
+    viz_bundle: object | None = None
+    mermaid_str: str | None = None
+    include_code_refs = not getattr(args, "no_code_refs", False)
+
+    try:
+        from des_framework import _native  # type: ignore[attr-defined]
+
+        raw = _native.verify_requirements_with_viz_json(
+            model_str,
+            req_str,
+            args.stop_tick,
+            args.seeds,
+            args.warmup_tick,
+            bool(args.viz_out),
+            args.keyframe_interval,
+        )
+        parsed = json.loads(raw)
+        report = parsed["report"]
+        viz_bundle = parsed.get("viz_bundle")
+        if args.mermaid_out:
+            mermaid_str = _native.render_mermaid_diagram_json(
+                model_str, json.dumps(report), include_code_refs
+            )
+    except Exception:
+        mcp_args: dict[str, object] = {
+            "model": json.loads(model_str),
+            "requirements": json.loads(req_str),
+            "stop_tick": args.stop_tick,
+            "num_seeds": args.seeds,
+            "keyframe_interval": args.keyframe_interval,
+        }
+        if args.warmup_tick is not None:
+            mcp_args["warmup_tick"] = args.warmup_tick
+        if args.viz_out:
+            mcp_args["viz_bundle_path"] = str(Path(args.viz_out).resolve())
+        report = _call_mcp_tool("des_verify_requirements", mcp_args)
+        if args.mermaid_out:
+            m_res = _call_mcp_tool(
+                "des_render_diagram",
+                {
+                    "model": json.loads(model_str),
+                    "verification": report,
+                    "include_code_refs": include_code_refs,
+                },
+            )
+            mermaid_str = str(m_res.get("mermaid", ""))
+
+    if args.viz_out and viz_bundle is not None:
+        _atomic_write_text(Path(args.viz_out), json.dumps(viz_bundle, indent=2))
+    if args.mermaid_out and mermaid_str is not None:
+        _atomic_write_text(Path(args.mermaid_out), mermaid_str)
+
+    status = str(report.get("overall_status", "unknown")).upper()
+    summary = report.get("summary") or {}
+    must_p = summary.get("must_passed", 0) if isinstance(summary, dict) else 0
+    must_f = summary.get("must_failed", 0) if isinstance(summary, dict) else 0
+    print(f"[{status}] {report.get('model_name')} vs {report.get('spec_name')} (must: {must_p}/{must_p + must_f})")
+    for r in report.get("results") or []:
+        if isinstance(r, dict):
+            print(f"  - [{r.get('id')}] {str(r.get('status', '')).upper()}: {r.get('explanation')}")
+    for b in (report.get("bottlenecks") or [])[:3]:
+        if isinstance(b, dict):
+            sev = float(b.get("severity_score", 0.0)) * 100.0
+            print(f"  * Bottleneck {b.get('path')} ({sev:.0f}%): {b.get('recommendation')}")
+    if args.viz_out:
+        print(f"  -> VizBundle updated: {args.viz_out}")
+    if args.mermaid_out:
+        print(f"  -> Mermaid updated:   {args.mermaid_out}")
+
+    return 0 if status == "PASS" else 1
+
+
+def _cmd_workflow_check(args: argparse.Namespace) -> int:
+    return _run_workflow_once(args)
+
+
+def _cmd_workflow_watch(args: argparse.Namespace) -> int:
+    model_path = Path(args.model)
+    req_path = Path(args.requirements)
+    interval_s = max(args.interval_ms, 100) / 1000.0
+    last_sig: tuple[float, float] | None = None
+    print(f"Watching {model_path} and {req_path} (Ctrl+C to stop)...")
+    try:
+        while True:
+            try:
+                sig = (model_path.stat().st_mtime, req_path.stat().st_mtime)
+            except OSError:
+                sig = None
+            if sig is not None and sig != last_sig:
+                last_sig = sig
+                try:
+                    _run_workflow_once(args)
+                except Exception as exc:
+                    print(f"[ERROR] {exc}", file=sys.stderr)
+            time.sleep(interval_s)
+    except KeyboardInterrupt:
+        print("\nStopped watching.")
+        return 0
 
 
 if __name__ == "__main__":

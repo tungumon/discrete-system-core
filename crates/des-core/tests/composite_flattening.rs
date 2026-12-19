@@ -43,6 +43,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "p".into(),
@@ -64,6 +66,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 },
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
@@ -103,6 +107,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "ws_2".into(),
@@ -113,6 +119,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {
@@ -166,6 +174,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "line_a".into(),
@@ -176,6 +186,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -184,6 +196,8 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![

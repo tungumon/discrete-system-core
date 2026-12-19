@@ -46,6 +46,8 @@ fn exported_model_ir_schema_matches_file_and_contains_core_definitions() {
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "k".to_string(),
@@ -54,6 +56,8 @@ fn exported_model_ir_schema_matches_file_and_contains_core_definitions() {
                 hooks: Default::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![EdgeSpec {

@@ -150,6 +150,8 @@ fn simulation_applies_schedule_and_pool_capacity_curve_without_polling() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "proc".into(),
@@ -164,6 +166,8 @@ fn simulation_applies_schedule_and_pool_capacity_curve_without_polling() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
             BlockSpec {
                 id: "sink".into(),
@@ -172,6 +176,8 @@ fn simulation_applies_schedule_and_pool_capacity_curve_without_polling() {
                 hooks: BlockHooks::default(),
                 enabled: true,
                 layout: None,
+                description: None,
+                code_ref: None,
             },
         ],
         edges: vec![
