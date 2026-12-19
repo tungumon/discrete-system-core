@@ -54,7 +54,7 @@ def _install_skill(src: Path, dst: Path, *, use_link: bool) -> None:
 def _format_mcp_snippets(targets: list[str]) -> str:
     config = {
         "mcpServers": {
-            "discrete-event-core": {
+            "discrete-system-core": {
                 "command": "des-mcp",
                 "args": [],
             }
@@ -65,9 +65,9 @@ def _format_mcp_snippets(targets: list[str]) -> str:
     if "antigravity" in targets:
         lines.append("Antigravity: paste the mcpServers entry above into your Antigravity MCP config.")
     if "claude-code" in targets:
-        lines.append("Claude Code: add via `claude mcp add discrete-event-core -- des-mcp` or `.mcp.json`.")
+        lines.append("Claude Code: add via `claude mcp add discrete-system-core -- des-mcp` or `.mcp.json`.")
     if "codex" in targets:
-        lines.append("Codex: register `[mcp_servers.discrete-event-core]` with `command = \"des-mcp\"` in `~/.codex/config.toml`.")
+        lines.append("Codex: register `[mcp_servers.discrete-system-core]` with `command = \"des-mcp\"` in `~/.codex/config.toml`.")
     return "\n".join(lines)
 
 
@@ -177,7 +177,7 @@ def _cmd_diagram(args: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point for the ``des`` console script."""
-    parser = argparse.ArgumentParser(prog="des", description="discrete-event-core developer & agent CLI")
+    parser = argparse.ArgumentParser(prog="des", description="discrete-system-core developer & agent CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init-agent", help="Install portable skills and print stdio MCP configs")

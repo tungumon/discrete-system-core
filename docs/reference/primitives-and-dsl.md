@@ -1,6 +1,6 @@
 # Primitives & Expression DSL Reference
 
-`discrete-event-core` provides 8 sealed flow primitives plus `CompositeBlueprint`, a zero-polling Expression AST DSL, availability schedules, failure models, and atomic dynamic runtime commands.
+`discrete-system-core` provides 8 sealed flow primitives plus `CompositeBlueprint`, a zero-polling Expression AST DSL, availability schedules, failure models, and atomic dynamic runtime commands.
 
 ## Flow Primitives
 

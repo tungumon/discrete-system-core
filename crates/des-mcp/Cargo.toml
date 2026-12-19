@@ -3,7 +3,7 @@ name = "des-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Local stdio MCP server for discrete-event-core validation, execution, schemas, and environment checks"
+description = "Local stdio MCP server for discrete-system-core validation, execution, schemas, and environment checks"
 
 [[bin]]
 name = "des-mcp"

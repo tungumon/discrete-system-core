@@ -3,7 +3,7 @@ name = "des-verify"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Formal requirements verification, multi-seed evaluation, bottleneck diagnosis, and scenario comparison for discrete-event-core."
+description = "Formal requirements verification, multi-seed evaluation, bottleneck diagnosis, and scenario comparison for discrete-system-core."
 
 [lints]
 workspace = true

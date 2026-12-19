@@ -1,4 +1,4 @@
-"""Opinionated, composition-only Python SDK for discrete-event-core."""
+"""Opinionated, composition-only Python SDK for discrete-system-core."""
 
 from __future__ import annotations
 

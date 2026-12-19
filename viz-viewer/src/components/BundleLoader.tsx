@@ -55,7 +55,7 @@ export const BundleLoader: React.FC<BundleLoaderProps> = ({
     <header className="loader-bar">
       <div className="brand">
         <span className="brand-dot" />
-        <strong>discrete-event-core</strong>
+        <strong>discrete-system-core</strong>
         {currentName && <span className="model-pill">{currentName}</span>}
       </div>
       <div className="loader-controls">

@@ -2,7 +2,7 @@
 
 ## Why
 
-Building discrete-event simulations (DES) for manufacturing, logistics, and operational systems is slow, error-prone, and poorly suited to AI agents because existing tools mix domain logic with simulation mechanics, rely on imperative callbacks or polling, and lack strict pre-run validation. `discrete-event-core` establishes an agent-friendly, high-performance Rust DES engine with an opinionated Python authoring layer and comprehensive agent-first documentation so both AI agents and engineers can build valid, infinitely scalable simulations rapidly.
+Building discrete-event simulations (DES) for manufacturing, logistics, and operational systems is slow, error-prone, and poorly suited to AI agents because existing tools mix domain logic with simulation mechanics, rely on imperative callbacks or polling, and lack strict pre-run validation. `discrete-system-core` establishes an agent-friendly, high-performance Rust DES engine with an opinionated Python authoring layer and comprehensive agent-first documentation so both AI agents and engineers can build valid, infinitely scalable simulations rapidly.
 
 ## What Changes
 
