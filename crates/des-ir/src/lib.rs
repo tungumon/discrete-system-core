@@ -11,6 +11,7 @@ pub mod model;
 pub mod schema;
 pub mod takt;
 pub mod types;
+pub mod verify;
 pub mod viz;
 
 pub use availability::*;
@@ -21,4 +22,5 @@ pub use model::*;
 pub use schema::*;
 pub use takt::*;
 pub use types::*;
+pub use verify::*;
 pub use viz::*;

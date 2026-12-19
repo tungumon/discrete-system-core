@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-SKILL_NAMES = ("des-setup", "des-author")
+SKILL_NAMES = ("des-setup", "des-author", "des-process-designer")
 TARGET_SKILL_DIRS: dict[str, str] = {
     "antigravity": ".agents/skills",
     "claude-code": ".claude/skills",

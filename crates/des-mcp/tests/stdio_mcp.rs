@@ -271,3 +271,166 @@ fn handle_json_rpc_line_covers_all_error_and_edge_paths() {
     assert_eq!(bad_run["result"]["isError"], true);
     assert!(bad_run["result"]["content"][0]["text"].as_str().unwrap().contains("DES-E105"));
 }
+
+#[test]
+fn mcp_verification_and_scenario_comparison_tools() {
+    // 1. requirements_spec schema is exposed.
+    let schema_resp: Value = serde_json::from_str(
+        &des_mcp::handle_json_rpc_line(
+            r#"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"des_get_schema","arguments":{"kind":"requirements_spec"}}}"#,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(schema_resp["result"]["isError"], false);
+    assert!(schema_resp["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("RequirementsSpec"));
+
+    // 2. Build slow baseline (capacity 1, duration 16) and faster candidate (capacity 2, duration 16).
+    let make_model = |cap: u32| {
+        json!({
+            "schema_version": "1.0.0",
+            "name": format!("proc_cap_{cap}"),
+            "blocks": [
+                {
+                    "id": "src",
+                    "kind": {
+                        "kind": "source",
+                        "entity_type": "Order",
+                        "interarrival": {"op": "lit", "value": {"type": "duration", "value": 10}}
+                    },
+                    "ports": [{"name": "out", "direction": "output"}]
+                },
+                {
+                    "id": "q",
+                    "kind": {"kind": "queue"},
+                    "ports": [
+                        {"name": "in", "direction": "input"},
+                        {"name": "out", "direction": "output"}
+                    ]
+                },
+                {
+                    "id": "step",
+                    "kind": {
+                        "kind": "processor",
+                        "capacity": cap,
+                        "duration": {"op": "lit", "value": {"type": "duration", "value": 16}}
+                    },
+                    "ports": [
+                        {"name": "in", "direction": "input"},
+                        {"name": "out", "direction": "output"}
+                    ]
+                },
+                {
+                    "id": "done",
+                    "kind": {"kind": "sink"},
+                    "ports": [{"name": "in", "direction": "input"}]
+                }
+            ],
+            "edges": [
+                {"from_block": "src", "from_port": "out", "to_block": "q", "to_port": "in"},
+                {"from_block": "q", "from_port": "out", "to_block": "step", "to_port": "in"},
+                {"from_block": "step", "from_port": "out", "to_block": "done", "to_port": "in"}
+            ]
+        })
+    };
+
+    let requirements = json!({
+        "name": "order_sla",
+        "requirements": [
+            {
+                "id": "REQ-LT",
+                "description": "p95 lead time <= 25 ticks",
+                "target": {"kind": "sink", "path": "done"},
+                "metric": "lead_time_p95",
+                "op": "lte",
+                "target_value": 25.0
+            },
+            {
+                "id": "REQ-EXITS",
+                "description": "At least 45 orders completed",
+                "target": {"kind": "system"},
+                "metric": "exits",
+                "op": "gte",
+                "target_value": 45.0
+            }
+        ]
+    });
+
+    // 3. des_verify_requirements fails on baseline and flags bottleneck.
+    let verify_req = json!({
+        "jsonrpc": "2.0",
+        "id": 11,
+        "method": "tools/call",
+        "params": {
+            "name": "des_verify_requirements",
+            "arguments": {
+                "model": make_model(1),
+                "requirements": requirements,
+                "stop_tick": 500,
+                "num_seeds": 2
+            }
+        }
+    });
+    let verify_resp: Value =
+        serde_json::from_str(&des_mcp::handle_json_rpc_line(&verify_req.to_string()).unwrap())
+            .unwrap();
+    let verify_body: Value =
+        serde_json::from_str(verify_resp["result"]["content"][0]["text"].as_str().unwrap())
+            .unwrap();
+    assert_eq!(verify_body["overall_status"], "fail");
+    assert_eq!(verify_body["summary"]["must_failed"], 2);
+    assert!(!verify_body["bottlenecks"].as_array().unwrap().is_empty());
+
+    // 4. des_compare_scenarios recommends capacity-2 redesign.
+    let cmp_req = json!({
+        "jsonrpc": "2.0",
+        "id": 12,
+        "method": "tools/call",
+        "params": {
+            "name": "des_compare_scenarios",
+            "arguments": {
+                "baseline_name": "cap_1",
+                "baseline": make_model(1),
+                "candidates": [
+                    {"name": "cap_2", "model": make_model(2)}
+                ],
+                "requirements": requirements,
+                "stop_tick": 500,
+                "seeds": [0, 1]
+            }
+        }
+    });
+    let cmp_resp: Value =
+        serde_json::from_str(&des_mcp::handle_json_rpc_line(&cmp_req.to_string()).unwrap())
+            .unwrap();
+    let cmp_body: Value =
+        serde_json::from_str(cmp_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(cmp_body["baseline"]["overall_status"], "fail");
+    assert_eq!(cmp_body["candidates"][0]["overall_status"], "pass");
+    assert_eq!(cmp_body["recommended_scenario"], "cap_2");
+
+    // 5. des_diagnose_bottlenecks works standalone.
+    let diag_req = json!({
+        "jsonrpc": "2.0",
+        "id": 13,
+        "method": "tools/call",
+        "params": {
+            "name": "des_diagnose_bottlenecks",
+            "arguments": {
+                "model": make_model(1),
+                "stop_tick": 500
+            }
+        }
+    });
+    let diag_resp: Value =
+        serde_json::from_str(&des_mcp::handle_json_rpc_line(&diag_req.to_string()).unwrap())
+            .unwrap();
+    let diag_body: Value =
+        serde_json::from_str(diag_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(diag_body["static_valid"], true);
+    assert!(diag_body["lead_time_summary"]["lead_time_avg"].as_f64().unwrap() > 25.0);
+}
+

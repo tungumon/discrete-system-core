@@ -10,8 +10,12 @@ use std::process::Command;
 
 use des_core::viz_recorder::VizConfig;
 use des_core::Simulation;
-use des_ir::{ModelIR, Tick};
+use des_ir::{ModelIR, RequirementsSpec, Tick};
 use des_validator::validate_model;
+use des_verify::{
+    compare_scenarios, diagnose_bottlenecks, verify_requirements, ScenarioCandidate,
+    VerificationConfig,
+};
 use serde_json::{json, Value};
 
 /// Handles a single newline-delimited JSON-RPC 2.0 request and returns an optional response line.
@@ -86,17 +90,17 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "des_get_schema",
-            "description": "Return the canonical JSON Schema for ModelIR or VizBundle.",
+            "description": "Return the canonical JSON Schema for ModelIR, VizBundle, or RequirementsSpec.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "kind": { "type": "string", "enum": ["model_ir", "viz_bundle"], "default": "model_ir" }
+                    "kind": { "type": "string", "enum": ["model_ir", "viz_bundle", "requirements_spec"], "default": "model_ir" }
                 }
             }
         },
         {
             "name": "des_list_blocks",
-            "description": "List all 8 core flow primitives, CompositeBlueprint rules, and manufacturing domain blueprints.",
+            "description": "List all core flow primitives, CompositeBlueprint rules, manufacturing blueprints, and general workflow composition patterns.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
         },
         {
@@ -123,6 +127,68 @@ fn tool_definitions() -> Value {
                     "start_tick": { "type": "integer", "minimum": 0 },
                     "end_tick": { "type": "integer", "minimum": 0 },
                     "module_prefix": { "type": "string" }
+                }
+            }
+        },
+        {
+            "name": "des_verify_requirements",
+            "description": "Validate, simulate (single or multi-seed with optional warm-up), and formally verify a ModelIR against a RequirementsSpec, returning a pass/fail scorecard, end-to-end lead-time breakdown, and ranked bottleneck findings.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["model", "requirements", "stop_tick"],
+                "properties": {
+                    "model": { "type": "object" },
+                    "requirements": { "type": "object" },
+                    "stop_tick": { "type": "integer", "minimum": 1 },
+                    "warmup_tick": { "type": "integer", "minimum": 0 },
+                    "seeds": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+                    "num_seeds": { "type": "integer", "minimum": 1, "default": 1 },
+                    "max_bottlenecks": { "type": "integer", "minimum": 1, "default": 5 }
+                }
+            }
+        },
+        {
+            "name": "des_compare_scenarios",
+            "description": "Compare a baseline ModelIR against one or more candidate redesigns under the same RequirementsSpec and seeds, returning per-requirement deltas and a recommended scenario.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["baseline", "candidates", "requirements", "stop_tick"],
+                "properties": {
+                    "baseline_name": { "type": "string", "default": "baseline" },
+                    "baseline": { "type": "object" },
+                    "candidates": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": ["name", "model"],
+                            "properties": {
+                                "name": { "type": "string" },
+                                "model": { "type": "object" }
+                            }
+                        }
+                    },
+                    "requirements": { "type": "object" },
+                    "stop_tick": { "type": "integer", "minimum": 1 },
+                    "warmup_tick": { "type": "integer", "minimum": 0 },
+                    "seeds": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+                    "num_seeds": { "type": "integer", "minimum": 1, "default": 1 },
+                    "max_bottlenecks": { "type": "integer", "minimum": 1, "default": 5 }
+                }
+            }
+        },
+        {
+            "name": "des_diagnose_bottlenecks",
+            "description": "Run a ModelIR (single or multi-seed) and return end-to-end lead-time breakdown (value-add vs wait vs blocked) plus ranked block and resource-pool bottlenecks with actionable recommendations.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["model", "stop_tick"],
+                "properties": {
+                    "model": { "type": "object" },
+                    "stop_tick": { "type": "integer", "minimum": 1 },
+                    "warmup_tick": { "type": "integer", "minimum": 0 },
+                    "seeds": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+                    "num_seeds": { "type": "integer", "minimum": 1, "default": 1 },
+                    "max_bottlenecks": { "type": "integer", "minimum": 1, "default": 5 }
                 }
             }
         }
@@ -162,6 +228,7 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
             let schema = match kind {
                 "model_ir" => des_ir::model_ir_json_schema(),
                 "viz_bundle" => des_ir::viz_bundle_json_schema(),
+                "requirements_spec" => des_ir::requirements_spec_json_schema(),
                 other => return Ok(text_content(format!("Unknown schema kind: {other}"), true)),
             };
             Ok(text_content(schema, false))
@@ -189,6 +256,13 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                     { "name": "ParallelStation", "package": "des_manufacturing", "ports": ["in", "out", "exception?"], "summary": "Pattern A: shared input queue routing across N parallel workstation lanes merged to a single output." },
                     { "name": "TaktLine", "package": "des_manufacturing", "ports": ["in", "out", "exception?"], "summary": "Pulsed assembly line supporting StopAndFix and PushThrough (EndOfLineOnly | DownstreamIfEligible) with PERT TaskGraph constraints." },
                     { "name": "EndOfLineReworkBay", "package": "des_manufacturing", "summary": "Optional end-of-line hospital bay attached to TaktLine to complete outstanding traveled work and teardown penalties." }
+                ],
+                "workflow_patterns": [
+                    { "name": "HumanTask", "composition": "Queue -> Seize(role_pool) -> Processor(duration) -> Release(role_pool)", "summary": "Models a person/team step constrained by shared staff capacity and optional shift schedules." },
+                    { "name": "ApprovalGate", "composition": "Processor + conditional/probabilistic RoutingPolicy (pass / rework / escalate)", "summary": "Models review, QA, or compliance gates with pass, rework loop, or escalation branches." },
+                    { "name": "ParallelForkJoin", "composition": "Splitter -> parallel branches -> Combiner(recipe)", "summary": "Splits a request into concurrent sub-tasks and synchronizes completion before proceeding." },
+                    { "name": "PriorityTriage", "composition": "Queue(priority) -> conditional RoutingPolicy -> tiered Processor lanes", "summary": "Routes urgent/SLA-sensitive work items ahead of standard items." },
+                    { "name": "BatchProcessing", "composition": "Combiner(batch_size) -> Processor -> Splitter", "summary": "Accumulates N items into a batch before processing and unpacking." }
                 ],
                 "path_separator": "/"
             });
@@ -270,8 +344,147 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
             });
             Ok(text_content(serialize_pretty(&out)?, false))
         }
+        "des_verify_requirements" => {
+            let model_val = args
+                .get("model")
+                .ok_or((-32602, "Missing required argument 'model'".to_string()))?;
+            let req_val = args
+                .get("requirements")
+                .ok_or((-32602, "Missing required argument 'requirements'".to_string()))?;
+            let config = parse_verification_config(&args)?;
+
+            let model: ModelIR = match serde_json::from_value(model_val.clone()) {
+                Ok(m) => m,
+                Err(e) => return Ok(text_content(format!("Invalid ModelIR JSON: {e}"), true)),
+            };
+            let spec: RequirementsSpec = match serde_json::from_value(req_val.clone()) {
+                Ok(s) => s,
+                Err(e) => {
+                    return Ok(text_content(
+                        format!("Invalid RequirementsSpec JSON: {e}"),
+                        true,
+                    ))
+                }
+            };
+            let report = verify_requirements(&model, &spec, &config);
+            Ok(text_content(serialize_pretty(&report)?, false))
+        }
+        "des_compare_scenarios" => {
+            let base_val = args
+                .get("baseline")
+                .ok_or((-32602, "Missing required argument 'baseline'".to_string()))?;
+            let cands_val = args
+                .get("candidates")
+                .and_then(Value::as_array)
+                .ok_or((-32602, "Missing required array argument 'candidates'".to_string()))?;
+            let req_val = args
+                .get("requirements")
+                .ok_or((-32602, "Missing required argument 'requirements'".to_string()))?;
+            let baseline_name = args
+                .get("baseline_name")
+                .and_then(Value::as_str)
+                .unwrap_or("baseline");
+            let config = parse_verification_config(&args)?;
+
+            let baseline: ModelIR = match serde_json::from_value(base_val.clone()) {
+                Ok(m) => m,
+                Err(e) => {
+                    return Ok(text_content(
+                        format!("Invalid baseline ModelIR JSON: {e}"),
+                        true,
+                    ))
+                }
+            };
+            let spec: RequirementsSpec = match serde_json::from_value(req_val.clone()) {
+                Ok(s) => s,
+                Err(e) => {
+                    return Ok(text_content(
+                        format!("Invalid RequirementsSpec JSON: {e}"),
+                        true,
+                    ))
+                }
+            };
+            let mut candidates = Vec::with_capacity(cands_val.len());
+            for (idx, item) in cands_val.iter().enumerate() {
+                let name = item
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .ok_or((-32602, format!("Candidate #{idx} missing string 'name'")))?
+                    .to_string();
+                let model_val = item
+                    .get("model")
+                    .ok_or((-32602, format!("Candidate '{name}' missing 'model'")))?;
+                let model: ModelIR = match serde_json::from_value(model_val.clone()) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        return Ok(text_content(
+                            format!("Invalid candidate '{name}' ModelIR JSON: {e}"),
+                            true,
+                        ))
+                    }
+                };
+                candidates.push(ScenarioCandidate { name, model });
+            }
+            let report = compare_scenarios(baseline_name, &baseline, &candidates, &spec, &config);
+            Ok(text_content(serialize_pretty(&report)?, false))
+        }
+        "des_diagnose_bottlenecks" => {
+            let model_val = args
+                .get("model")
+                .ok_or((-32602, "Missing required argument 'model'".to_string()))?;
+            let config = parse_verification_config(&args)?;
+
+            let model: ModelIR = match serde_json::from_value(model_val.clone()) {
+                Ok(m) => m,
+                Err(e) => return Ok(text_content(format!("Invalid ModelIR JSON: {e}"), true)),
+            };
+            let report = diagnose_bottlenecks(&model, &config);
+            Ok(text_content(serialize_pretty(&report)?, false))
+        }
         other => Err((-32601, format!("Unknown tool: {other}"))),
     }
+}
+
+fn parse_verification_config(args: &Value) -> Result<VerificationConfig, (i32, String)> {
+    let stop_tick = args
+        .get("stop_tick")
+        .and_then(Value::as_u64)
+        .ok_or((-32602, "Missing required argument 'stop_tick'".to_string()))?;
+    let warmup_tick = args.get("warmup_tick").and_then(Value::as_u64);
+    let max_bottlenecks = args
+        .get("max_bottlenecks")
+        .and_then(Value::as_u64)
+        .unwrap_or(5)
+        .max(1) as usize;
+
+    let seeds = if let Some(arr) = args.get("seeds").and_then(Value::as_array) {
+        let mut parsed = Vec::with_capacity(arr.len());
+        for v in arr {
+            let s = v
+                .as_u64()
+                .ok_or((-32602, "All entries in 'seeds' must be non-negative integers".to_string()))?;
+            parsed.push(s);
+        }
+        if parsed.is_empty() {
+            vec![0]
+        } else {
+            parsed
+        }
+    } else {
+        let num_seeds = args
+            .get("num_seeds")
+            .and_then(Value::as_u64)
+            .unwrap_or(1)
+            .max(1);
+        (0..num_seeds).collect()
+    };
+
+    Ok(VerificationConfig {
+        stop_tick,
+        warmup_tick,
+        seeds,
+        max_bottlenecks,
+    })
 }
 
 fn serialize_pretty<T: serde::Serialize>(value: &T) -> Result<String, (i32, String)> {

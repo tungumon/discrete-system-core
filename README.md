@@ -4,14 +4,15 @@ Open-source (**MIT License**), agent-friendly discrete-event simulation (DES) fr
 
 ## Architecture
 
-- **`crates/des-ir`**: Opaque IDs, `ModelIR`, typed `Expr` AST, `Effect` hooks, KPI snapshots, `VizBundle`, and JSON Schema export (`docs/schema/model-ir.schema.json`, `docs/schema/viz-bundle.schema.json`).
+- **`crates/des-ir`**: Opaque IDs, `ModelIR`, typed `Expr` AST, `Effect` hooks, KPI snapshots, `RequirementsSpec`/`VerificationReport`, `VizBundle`, and JSON Schema export (`docs/schema/model-ir.schema.json`, `docs/schema/viz-bundle.schema.json`).
 - **`crates/des-validator`**: 3-stage static validator (structural, semantic/type/scope/`Seize`-`Release`, liveness/deadlock/zero-time cycle) + incremental dynamic mutation validator (`DES-E101`..`DES-E303`).
-- **`crates/des-core`**: Encapsulated, deterministic integer-tick (`Tick(u64)`) simulation engine with 8 flow primitives (`Source`, `Queue`, `Processor`, `Sink`, `Combiner`, `Splitter`, `Seize`, `Release`), composite flattening, schedules/breaks/vacations, MTBF/MTTR breakdowns, interrupt policies, virtual-flushed observability/KPIs, and keyframe-indexed `VizRecorder`.
+- **`crates/des-core`**: Encapsulated, deterministic integer-tick (`Tick(u64)`) simulation engine with flow primitives (`Source`, `Queue`, `Processor`, `Sink`, `Combiner`, `Splitter`, `Seize`, `Release`, `TaktLine`), composite flattening, schedules/breaks/vacations, MTBF/MTTR breakdowns, interrupt policies, virtual-flushed observability/KPIs, and keyframe-indexed `VizRecorder`.
+- **`crates/des-verify`**: Formal requirements verification engine: multi-seed Monte Carlo evaluation with warm-up, end-to-end lead-time breakdown (value-add vs. wait vs. blocked), ranked block/pool bottleneck attribution, and side-by-side scenario comparison.
 - **`crates/des-py`**: PyO3 native extension (`des_framework._native`).
 - **`python/des_framework`**: Sealed, composition-only Python SDK + `des` CLI (`des init-agent`, `des check-env`).
 - **`python/des_manufacturing`**: Initial domain library (`Workstation`, `AssemblyStation`, `Buffer`, `QualityGate`, `ShiftWorkforce`) built purely with `CompositeBlueprint`.
 - **`viz-viewer/`**: Independently deployable static Vite + React + TypeScript Level 2 replay viewer.
-- **`crates/des-mcp`**: Lightweight local stdio JSON-RPC 2.0 MCP server (`des_check_env`, `des_get_schema`, `des_list_blocks`, `des_validate_model`, `des_run_simulation`).
+- **`crates/des-mcp`**: Lightweight local stdio JSON-RPC 2.0 MCP server (`des_check_env`, `des_get_schema`, `des_list_blocks`, `des_validate_model`, `des_run_simulation`, `des_verify_requirements`, `des_compare_scenarios`, `des_diagnose_bottlenecks`).
 
 ## Quick Start
 
