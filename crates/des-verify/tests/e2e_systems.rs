@@ -2308,3 +2308,188 @@ fn e2e_software_login_mfa_auth_workflow_verifies_security_invariants_and_slas() 
     assert_eq!(mermaid_a, mermaid_b);
     assert!(mermaid_a.contains("src/auth/mfa.ts::verifyTotpChallenge"));
 }
+
+#[test]
+fn e2e_cyber_physical_smart_warehouse_workflow_crane_dependencies_and_conformance() {
+    use des_core::Simulation;
+    use des_ir::{AgentAuditItem, ConformanceStatus, ConformanceTier, Tick, Value};
+    use des_verify::{check_codebase_conformance, render_mermaid_view, DiagramView};
+    use serde_json::{json, Value as Json};
+    use std::{fs, io};
+
+    fn block(id: &str, domain: &str, kind: Json, outputs: &[&str]) -> Json {
+        let ports: Vec<_> =
+            std::iter::once(json!({"name": "in", "direction": "input", "required": false}))
+                .chain(
+                    outputs
+                        .iter()
+                        .map(|name| json!({"name": name, "direction": "output"})),
+                )
+                .collect();
+        json!({"id": id, "kind": kind, "domain": domain, "ports": ports})
+    }
+    fn lit(ty: &str, value: Json) -> Json {
+        json!({"op": "lit", "value": {"type": ty, "value": value}})
+    }
+
+    let source = |kind| {
+        json!({"kind": "source", "entity_type": kind,
+        "interarrival": lit("duration", json!(1)), "max_entities": 1,
+        "initial_attrs": {"order": lit("int", json!(100))}})
+    };
+    let key = json!({"op": "entity_attr", "name": "order"});
+    let mut authorize = block(
+        "authorize",
+        "software",
+        json!({
+            "kind": "action", "effects": [{"action": "set_entity_attr", "name": "approved",
+                "value": lit("bool", json!(true))}]
+        }),
+        &["out"],
+    );
+    authorize["code_ref"] = json!({"file": "wms.rs", "symbol": "authorize_order"});
+    let mut crane = block(
+        "crane",
+        "physical",
+        json!({"kind": "processor", "duration": lit("duration", json!(3))}),
+        &["out"],
+    );
+    crane["reality_binding"] = json!({"kind": "physical", "asset_id": "CRANE-01"});
+    let mut model: ModelIR = serde_json::from_value(json!({
+        "name": "Smart Warehouse",
+        "pools": [{"name": "lift_cell", "capacity": 1}],
+        "signal_contracts": {"crane_cmd": {"protocol": "WMS sensor bus", "sla": "one tick"}},
+        "blocks": [
+            block("orders", "workflow", source("Order"), &["out"]),
+            authorize,
+            block("approved", "workflow", json!({"kind": "decision", "default_port": "reject",
+                "branches": [{"port": "out", "condition": {"op": "entity_attr", "name": "approved"}}]}), &["out", "reject"]),
+            block("dispatch", "software", json!({"kind": "signal", "channel": "crane_cmd", "correlation_key": key,
+                "delivery_latency": lit("duration", json!(1))}), &["out"]),
+            block("wait_complete", "workflow", json!({"kind": "await", "channel": "pallet_placed", "correlation_key": key,
+                "merge_payload": true, "timeout": lit("duration", json!(20))}), &["out", "exception"]),
+            block("shipped", "workflow", json!({"kind": "sink"}), &[]),
+            block("rejected", "workflow", json!({"kind": "sink"}), &[]),
+            block("pallets", "physical", source("Pallet"), &["out"]),
+            block("wait_cmd", "physical", json!({"kind": "await", "channel": "crane_cmd", "correlation_key": key}), &["out"]),
+            block("staging", "physical", json!({"kind": "queue", "capacity": 2}), &["out"]),
+            block("reserve", "physical", json!({"kind": "seize", "pool": "lift_cell"}), &["out"]),
+            crane,
+            block("cnc", "physical", json!({"kind": "processor", "duration": lit("duration", json!(4))}), &["out"]),
+            block("free", "physical", json!({"kind": "release", "pool": "lift_cell"}), &["out"]),
+            block("pack", "physical", json!({"kind": "combiner", "mode": {"mode": "container"}, "recipe": {"in": 1}}), &["out"]),
+            block("unpack", "physical", json!({"kind": "splitter", "mode": {"mode": "unpack"}}), &["out"]),
+            block("sensor", "physical", json!({"kind": "signal", "channel": "pallet_placed",
+                "correlation_key": key, "payload": {"placed": lit("bool", json!(true))}}), &["out"]),
+            block("finished_pallets", "physical", json!({"kind": "sink"}), &[])
+        ],
+        "edges": [],
+        "dependencies": [{
+            "id": "safe_lift", "target": "crane", "scope": {"kind": "per_correlation_key", "attr": "order"},
+            "requires": {"kind": "all_of", "rules": [
+                {"kind": "step_completed", "path": "authorize"},
+                {"kind": "any_of", "rules": [
+                    {"kind": "signal_received", "channel": "crane_cmd"},
+                    {"kind": "step_completed", "path": "rejected"}
+                ]}
+            ]}
+        }]
+    })).expect("parse warehouse reference model");
+
+    for path in [
+        &[
+            "orders",
+            "authorize",
+            "approved",
+            "dispatch",
+            "wait_complete",
+            "shipped",
+        ][..],
+        &[
+            "pallets",
+            "wait_cmd",
+            "staging",
+            "reserve",
+            "crane",
+            "cnc",
+            "free",
+            "pack",
+            "unpack",
+            "sensor",
+            "finished_pallets",
+        ][..],
+    ] {
+        model.edges.extend(
+            path.windows(2)
+                .map(|pair| edge(pair[0], "out", pair[1], "in")),
+        );
+    }
+    model.edges.extend([
+        edge("approved", "reject", "rejected", "in"),
+        edge("wait_complete", "exception", "rejected", "in"),
+    ]);
+    let mut sim = Simulation::from_model(&model, 9).expect("compile warehouse");
+    sim.run_until(Tick(7));
+    assert_eq!(sim.sink_count("shipped"), Some(0));
+    sim.run_until(Tick(8));
+    let orders = sim.sink_entities("shipped").expect("shipped orders");
+    assert_eq!(orders.len(), 1);
+    assert_eq!(orders[0].attrs["placed"], Value::Bool(true));
+    assert_eq!(sim.sink_count("finished_pallets"), Some(1));
+    assert_eq!(sim.polling_events_count(), 0);
+
+    let mut invalid = model.clone();
+    invalid.dependencies[0].target = "missing_lift".into();
+    assert!(Simulation::from_model(&invalid, 9).is_err());
+
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("time")
+        .as_nanos();
+    let repo = std::env::temp_dir().join(format!("des-warehouse-{}-{stamp}", std::process::id()));
+    fs::create_dir(&repo).expect("create repository fixture");
+    let file = repo.join("wms.rs");
+    let audit = AgentAuditItem {
+        target: "authorize".into(),
+        claim: "Authorization precedes dispatch".into(),
+        tier: ConformanceTier::AgentSemantic,
+        status: ConformanceStatus::Verified,
+        files_checked: vec!["wms.rs".into()],
+        rationale: "Reviewed the order handler".into(),
+    };
+    let run_conformance = || -> io::Result<_> {
+        fs::write(&file, "fn authorize_order_backup() {}")?;
+        let missing = check_codebase_conformance(&model, &repo, &[])?;
+        fs::write(&file, "fn authorize_order() {}")?;
+        let passing = check_codebase_conformance(&model, &repo, &[audit])?;
+        Ok((missing, passing))
+    };
+    let reports = run_conformance();
+    fs::remove_file(file).expect("remove fixture file");
+    fs::remove_dir(repo).expect("remove fixture directory");
+    let (missing, passing) = reports.expect("check warehouse conformance");
+    assert_eq!(missing.overall_status, ConformanceStatus::DriftDetected);
+    assert!(missing
+        .findings
+        .iter()
+        .any(|finding| finding.status == ConformanceStatus::MissingSymbol));
+    assert_eq!(passing.summary.drifted, 0);
+    assert_eq!(passing.summary.static_verified, 1);
+    assert_eq!(passing.summary.agent_verified, 1);
+
+    for (view, expected) in [
+        (DiagramView::System, "signal: crane_cmd"),
+        (DiagramView::Module, "lift_cell (pool"),
+        (DiagramView::Part, "Decision"),
+        (DiagramView::Dependency, "AND"),
+    ] {
+        let render = || render_mermaid_view(&model, view, None, None, Some(&passing), true);
+        let diagram = render();
+        assert_eq!(diagram, render());
+        assert!(diagram.contains(expected), "{view:?}: {diagram}");
+        if view == DiagramView::Dependency {
+            assert!(diagram.contains("Agent Verified"));
+            assert!(diagram.contains("OR"));
+        }
+    }
+}

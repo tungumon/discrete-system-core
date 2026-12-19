@@ -4,8 +4,11 @@
 #![deny(missing_docs)]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+mod conformance;
 mod mermaid;
-pub use mermaid::render_mermaid_diagram;
+mod model_nodes;
+pub use conformance::{check_codebase_conformance, conformance_viz_bundle};
+pub use mermaid::{render_mermaid_diagram, render_mermaid_view, DiagramView};
 
 use std::collections::BTreeMap;
 
