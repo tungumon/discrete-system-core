@@ -129,6 +129,7 @@ impl QualityGateBuilder {
                     kind: BlockKind::Queue {
                         capacity: self.pass_capacity,
                         discipline: QueueDiscipline::default(),
+                        timeout: None,
                     },
                     ports: vec![make_in("in"), make_out("out", true)],
                     hooks: BlockHooks::default(),
@@ -140,6 +141,7 @@ impl QualityGateBuilder {
                     kind: BlockKind::Queue {
                         capacity: self.rework_capacity,
                         discipline: QueueDiscipline::default(),
+                        timeout: None,
                     },
                     ports: vec![make_in("in"), make_out("out", false)],
                     hooks: BlockHooks::default(),

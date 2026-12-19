@@ -41,6 +41,7 @@ fn build_takt_model(
             kind: BlockKind::Queue {
                 capacity: None,
                 discipline: Default::default(),
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out")],
             hooks: Default::default(),

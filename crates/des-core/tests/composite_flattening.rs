@@ -34,6 +34,7 @@ fn nested_composite_flattens_with_isolated_locals_and_explicit_global_import() {
                 kind: BlockKind::Queue {
                     capacity: Some(10),
                     discipline: Default::default(),
+                    timeout: None,
                 },
                 ports: vec![
                     PortSpec::input("in").with_guard(Expr::var(VarScope::Global, "line_enabled")),

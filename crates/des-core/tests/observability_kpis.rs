@@ -107,7 +107,7 @@ fn composite_rollup_kpis_aggregate_child_blocks() {
         blocks: vec![
             BlockSpec {
                 id: "q".into(),
-                kind: BlockKind::Queue { capacity: Some(10), discipline: Default::default() },
+                kind: BlockKind::Queue { capacity: Some(10), discipline: Default::default(), timeout: None },
                 ports: vec![PortSpec::input("in"), PortSpec::output("out")],
                 hooks: BlockHooks::default(),
                 enabled: true,

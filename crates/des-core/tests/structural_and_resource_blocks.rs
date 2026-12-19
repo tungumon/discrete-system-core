@@ -207,6 +207,7 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
             kind: BlockKind::Combiner {
                 mode: CombinerMode::Transform {
                     output_entity_type: "Car".into(),
+                    merge_attrs: false,
                 },
                 recipe,
             },
@@ -235,6 +236,7 @@ fn combiner_transform_recipe_assembly_and_splitter_disassemble() {
                             count: 2,
                         },
                     ],
+                    preserve_attrs: false,
                 },
             },
             ports: vec![
@@ -338,6 +340,7 @@ fn multi_step_seize_holds_operator_across_two_processors_until_release() {
             kind: BlockKind::Queue {
                 capacity: Some(10),
                 discipline: QueueDiscipline::Fifo,
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out")],
             hooks: BlockHooks::default(),

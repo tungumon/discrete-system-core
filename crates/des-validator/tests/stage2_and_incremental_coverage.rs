@@ -89,7 +89,7 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
         blocks: vec![
             BlockSpec {
                 id: "q_zero".into(),
-                kind: BlockKind::Queue { capacity: Some(0), discipline: Default::default() },
+                kind: BlockKind::Queue { capacity: Some(0), discipline: Default::default(), timeout: None },
                 ports: vec![
                     PortSpec::input("in").with_guard(Expr::lit_int(1)),
                     PortSpec::output("out").with_routing(RoutingPolicy::Conditional {
@@ -148,6 +148,7 @@ fn stage2_covers_variables_pools_schedules_failures_blocks_and_effects() {
                 kind: BlockKind::Splitter {
                     mode: SplitterMode::Disassemble {
                         outputs: vec![DisassembleOutput { port: "a".into(), entity_type: "A".into(), count: 0 }],
+                        preserve_attrs: false,
                     },
                 },
                 ports: vec![PortSpec::input("in"), PortSpec::output("a")],

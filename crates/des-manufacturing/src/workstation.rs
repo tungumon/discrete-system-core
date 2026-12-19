@@ -140,6 +140,7 @@ impl WorkstationBuilder {
                 kind: BlockKind::Queue {
                     capacity: self.queue_capacity,
                     discipline: self.discipline,
+                    timeout: None,
                 },
                 ports: vec![make_in("in"), make_out("out")],
                 hooks: BlockHooks::default(),

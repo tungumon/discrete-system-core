@@ -190,6 +190,9 @@ pub enum CombinerMode {
     Transform {
         /// Entity type name of the assembled output entity.
         output_entity_type: String,
+        /// When `true`, merges attributes from all consumed inputs in deterministic port order.
+        #[serde(default)]
+        merge_attrs: bool,
     },
 }
 
@@ -214,6 +217,9 @@ pub enum SplitterMode {
     Disassemble {
         /// Output entity specifications emitted on each split.
         outputs: Vec<DisassembleOutput>,
+        /// When `true`, clones all attributes of the incoming entity onto every emitted child.
+        #[serde(default)]
+        preserve_attrs: bool,
     },
 }
 
@@ -254,7 +260,7 @@ pub enum BlockKind {
         #[serde(default = "default_one")]
         batch_size: u32,
     },
-    /// Bounded or unbounded waiting buffer with pluggable dequeue discipline.
+    /// Bounded or unbounded waiting buffer with pluggable dequeue discipline and optional request timeout.
     Queue {
         /// Maximum occupancy, or `None` for unbounded capacity.
         #[serde(default)]
@@ -262,6 +268,9 @@ pub enum BlockKind {
         /// Dequeue ordering discipline.
         #[serde(default)]
         discipline: QueueDiscipline,
+        /// Optional zero-polling request timeout expression; waiting entities exceeding it are evicted to `exception`.
+        #[serde(default)]
+        timeout: Option<Expr>,
     },
     /// Time-advancing work block with concurrency, schedule, failure models, and interrupt policy.
     Processor {

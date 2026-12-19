@@ -45,6 +45,7 @@ enum SimEvent {
     TaktPulse { block: BlockId },
     TaktTaskComplete { block: BlockId, station_idx: usize, job_id: u64 },
     TaktEolComplete { block: BlockId, job_id: u64 },
+    QueueTimeout { block: BlockId, entity_id: EntityId },
 }
 
 #[derive(Clone, Debug)]
@@ -72,7 +73,10 @@ struct SourceState {
 struct QueueState {
     capacity: Option<u32>,
     discipline: QueueDiscipline,
+    timeout: Option<Expr>,
     items: VecDeque<Entity>,
+    timeout_events: BTreeMap<EntityId, EventSeq>,
+    exception_pending: VecDeque<Entity>,
 }
 
 #[derive(Clone, Debug)]
@@ -204,7 +208,10 @@ impl BlockRuntime {
         };
         match &self.behavior {
             BlockBehavior::Source(s) => s.pending.iter().for_each(&mut push),
-            BlockBehavior::Queue(q) => q.items.iter().for_each(&mut push),
+            BlockBehavior::Queue(q) => {
+                q.items.iter().for_each(&mut push);
+                q.exception_pending.iter().for_each(&mut push);
+            }
             BlockBehavior::Processor(p) => {
                 p.in_flight.iter().for_each(|j| push(&j.entity));
                 p.retry_queue.iter().for_each(&mut push);
@@ -518,10 +525,14 @@ impl Simulation {
                 BlockKind::Queue {
                     capacity,
                     discipline,
+                    timeout,
                 } => BlockBehavior::Queue(QueueState {
                     capacity: *capacity,
                     discipline: discipline.clone(),
+                    timeout: timeout.clone(),
                     items: VecDeque::new(),
+                    timeout_events: BTreeMap::new(),
+                    exception_pending: VecDeque::new(),
                 }),
                 BlockKind::Processor {
                     capacity,
@@ -1376,6 +1387,9 @@ impl Simulation {
             SimEvent::TaktEolComplete { block, job_id } => {
                 self.handle_takt_eol_complete(block, job_id)
             }
+            SimEvent::QueueTimeout { block, entity_id } => {
+                self.handle_queue_timeout(block, entity_id)
+            }
         }
     }
 
@@ -1953,11 +1967,19 @@ impl Simulation {
                     s.pending.front().map(|e| e.attrs().clone()),
                     false,
                 ),
-                BlockBehavior::Queue(q) => (
-                    b.primary_output(),
-                    peek_queue_front(q).map(|e| e.attrs().clone()),
-                    false,
-                ),
+                BlockBehavior::Queue(q) => {
+                    if let (Some(exc_pid), Some(exc_ent)) =
+                        (b.exception_output, q.exception_pending.front())
+                    {
+                        (Some(exc_pid), Some(exc_ent.attrs().clone()), true)
+                    } else {
+                        (
+                            b.primary_output(),
+                            peek_queue_front(q).map(|e| e.attrs().clone()),
+                            false,
+                        )
+                    }
+                }
                 BlockBehavior::Processor(p) => {
                     if let (Some(exc_pid), Some(exc_ent)) =
                         (b.exception_output, p.exception_pending.front())
@@ -2076,13 +2098,24 @@ impl Simulation {
             return false;
         };
 
+        let mut cancel_timeout_seq: Option<EventSeq> = None;
         let (mut entity, exit_hooks) = {
             let Some(b) = self.blocks.get_mut(from_id.0 as usize) else {
                 return false;
             };
             let e = match &mut b.behavior {
                 BlockBehavior::Source(s) => s.pending.pop_front(),
-                BlockBehavior::Queue(q) => pop_queue_front(q),
+                BlockBehavior::Queue(q) => {
+                    if is_exception_push {
+                        q.exception_pending.pop_front()
+                    } else {
+                        let popped = pop_queue_front(q);
+                        if let Some(ref ent) = popped {
+                            cancel_timeout_seq = q.timeout_events.remove(&ent.id());
+                        }
+                        popped
+                    }
+                }
                 BlockBehavior::Processor(p) => {
                     if is_exception_push {
                         p.exception_pending.pop_front()
@@ -2112,6 +2145,9 @@ impl Simulation {
             }
             (e, b.hooks.on_exit.clone())
         };
+        if let Some(seq) = cancel_timeout_seq {
+            self.fel.cancel(seq);
+        }
         self.apply_effects(from_id, module, &exit_hooks, Some(&mut entity));
         if let Some(viz) = self.viz_recorder.as_mut() {
             let from_block = self
@@ -2250,6 +2286,7 @@ impl Simulation {
         self.apply_effects(to_id, module, &hooks, Some(&mut entity));
 
         let mut proc_start: Option<(Expr, Entity)> = None;
+        let mut queue_timeout_start: Option<(Expr, EntityId, BTreeMap<String, Value>)> = None;
         let mut takt_entry: Option<Entity> = None;
         let mut released_pool: Option<(PoolId, Vec<WaiterTarget>)> = None;
         let mut exited_entity: Option<(u64, String)> = None;
@@ -2261,6 +2298,10 @@ impl Simulation {
             match &mut b.behavior {
                 BlockBehavior::Queue(q) => {
                     entity.transition_phase(EntityPhase::Wait, now);
+                    if let Some(t_expr) = &q.timeout {
+                        queue_timeout_start =
+                            Some((t_expr.clone(), entity.id(), entity.attrs().clone()));
+                    }
                     q.items.push_back(entity);
                 }
                 BlockBehavior::Processor(p) => {
@@ -2299,8 +2340,19 @@ impl Simulation {
                                 ent.set_contents(collected);
                                 ent
                             }
-                            CombinerMode::Transform { output_entity_type } => {
-                                Entity::new(eid, output_entity_type, BTreeMap::new(), now)
+                            CombinerMode::Transform {
+                                output_entity_type,
+                                merge_attrs,
+                            } => {
+                                let mut attrs = BTreeMap::new();
+                                if *merge_attrs {
+                                    for item in &collected {
+                                        for (k, v) in item.attrs() {
+                                            attrs.insert(k.clone(), v.clone());
+                                        }
+                                    }
+                                }
+                                Entity::new(eid, output_entity_type, attrs, now)
                             }
                         };
                         c.output_pending.push_back(combined);
@@ -2315,14 +2367,26 @@ impl Simulation {
                             }
                         }
                     }
-                    SplitterMode::Disassemble { outputs } => {
+                    SplitterMode::Disassemble {
+                        outputs,
+                        preserve_attrs,
+                    } => {
+                        let parent_attrs = if *preserve_attrs {
+                            entity.attrs().clone()
+                        } else {
+                            BTreeMap::new()
+                        };
                         for spec in outputs {
                             if let Some(&out_pid) = out_ports.get(&spec.port) {
                                 for _ in 0..spec.count {
                                     let eid = EntityId(self.next_entity_id);
                                     self.next_entity_id += 1;
-                                    let item =
-                                        Entity::new(eid, &spec.entity_type, BTreeMap::new(), now);
+                                    let item = Entity::new(
+                                        eid,
+                                        &spec.entity_type,
+                                        parent_attrs.clone(),
+                                        now,
+                                    );
                                     sp.output_pending.push_back((out_pid, item));
                                 }
                             }
@@ -2380,6 +2444,24 @@ impl Simulation {
             self.record_pool_delta(*pid);
         }
 
+        if let Some((t_expr, ent_id, ent_attrs)) = queue_timeout_start {
+            let val = self.eval_for(to_id, module, &t_expr, Some(&ent_attrs));
+            let dt = as_duration_ticks(&val).unwrap_or(0);
+            let seq = self.fel.schedule(
+                Tick(now.0 + dt),
+                3,
+                SimEvent::QueueTimeout {
+                    block: to_id,
+                    entity_id: ent_id,
+                },
+            );
+            if let Some(BlockBehavior::Queue(q)) =
+                self.blocks.get_mut(to_id.0 as usize).map(|b| &mut b.behavior)
+            {
+                q.timeout_events.insert(ent_id, seq);
+            }
+        }
+
         if let Some((dur_expr, mut ent)) = proc_start {
             let val = self.eval_for(to_id, module, &dur_expr, Some(ent.attrs()));
             let dt = as_duration_ticks(&val).unwrap_or(0);
@@ -2419,6 +2501,42 @@ impl Simulation {
 
         self.refresh_block_state(to_id);
         self.emit_signal(&Signal::BlockOccupancyChanged(to_id));
+    }
+
+    fn handle_queue_timeout(&mut self, block_id: BlockId, entity_id: EntityId) {
+        let evicted = {
+            let Some(b) = self.blocks.get_mut(block_id.0 as usize) else {
+                return;
+            };
+            let BlockBehavior::Queue(q) = &mut b.behavior else {
+                return;
+            };
+            q.timeout_events.remove(&entity_id);
+            if let Some(pos) = q.items.iter().position(|e| e.id() == entity_id) {
+                if let Some(ent) = q.items.remove(pos) {
+                    b.stats.record_exception();
+                    q.exception_pending.push_back(ent);
+                    Some((b.path.clone(), b.module, b.hooks.on_exception.clone()))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        };
+
+        if let Some((path, module, exc_hooks)) = evicted {
+            self.exception_events += 1;
+            self.apply_effects(block_id, module, &exc_hooks, None);
+            self.record_trace(
+                TraceEventKind::Exception,
+                &path,
+                format!("queue timeout evicted entity {}", entity_id.0),
+            );
+            self.refresh_block_state(block_id);
+            self.wake_queue.push_back(block_id);
+            self.notify_upstream_of(block_id);
+        }
     }
 
     pub(crate) fn takt_line_kpis(&self, at: Tick) -> BTreeMap<String, TaktLineKpi> {

@@ -40,6 +40,7 @@ fn make_single_proc_model(
             kind: BlockKind::Queue {
                 capacity: Some(5),
                 discipline: Default::default(),
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out")],
             hooks: BlockHooks::default(),

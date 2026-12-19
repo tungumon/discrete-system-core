@@ -101,6 +101,7 @@ impl BufferBuilder {
                 kind: BlockKind::Queue {
                     capacity: self.capacity,
                     discipline: self.discipline,
+                    timeout: None,
                 },
                 ports: vec![q_in, q_out],
                 hooks: BlockHooks::default(),

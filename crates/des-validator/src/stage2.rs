@@ -308,13 +308,29 @@ fn validate_blocks_and_edges(
                     check_expr(env, &format!("{bpath}.attr.{attr}"), expr, report);
                 }
             }
-            BlockKind::Queue { capacity, .. } => {
+            BlockKind::Queue {
+                capacity, timeout, ..
+            } => {
                 if *capacity == Some(0) {
                     report.push(Diagnostic::new(
                         DiagnosticCode::InvalidQuantity,
                         format!("{bpath}.capacity"),
                         "Queue capacity must be positive when bounded",
                     ));
+                }
+                if let Some(t_expr) = timeout {
+                    check_duration_expr(env, &format!("{bpath}.timeout"), t_expr, report);
+                    let has_exc = block
+                        .ports
+                        .iter()
+                        .any(|p| p.direction == des_ir::PortDirection::Output && p.is_exception);
+                    if !has_exc {
+                        report.push(Diagnostic::new(
+                            DiagnosticCode::UnknownPort,
+                            format!("{bpath}.ports"),
+                            "Queue with timeout must declare an exception output port (is_exception: true)",
+                        ));
+                    }
                 }
             }
             BlockKind::Processor {
@@ -375,7 +391,7 @@ fn validate_blocks_and_edges(
                 }
             }
             BlockKind::Splitter { mode } => {
-                if let des_ir::SplitterMode::Disassemble { outputs } = mode {
+                if let des_ir::SplitterMode::Disassemble { outputs, .. } = mode {
                     for out in outputs {
                         if out.count == 0 {
                             report.push(Diagnostic::new(

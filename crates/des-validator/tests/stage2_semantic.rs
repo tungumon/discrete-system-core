@@ -48,6 +48,7 @@ fn rejects_undeclared_global_variable_import_in_composite() {
                 kind: BlockKind::Queue {
                     capacity: Some(5),
                     discipline: Default::default(),
+                    timeout: None,
                 },
                 ports: vec![
                     PortSpec::input("in").with_guard(Expr::var(VarScope::Global, "factory_mode")),

@@ -76,7 +76,7 @@ impl AssemblyStationBuilder {
         }
 
         let out_entity_type = match &self.mode {
-            CombinerMode::Transform { output_entity_type } => Some(output_entity_type.clone()),
+            CombinerMode::Transform { output_entity_type, .. } => Some(output_entity_type.clone()),
             CombinerMode::Container => None,
         };
 

@@ -203,6 +203,7 @@ fn simulation_exercises_pools_viz_commands_effects_and_observability() {
                 kind: BlockKind::Queue {
                     capacity: Some(10),
                     discipline: QueueDiscipline::ShortestProcessingTime { attr: "est".into() },
+                    timeout: None,
                 },
                 ports: vec![
                     PortSpec::input("in").with_guard(Expr::binary(

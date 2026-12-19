@@ -56,6 +56,7 @@ fn basic_source_queue_processor_sink_and_dynamic_duration() {
             kind: BlockKind::Queue {
                 capacity: Some(10),
                 discipline: QueueDiscipline::Fifo,
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out")],
             hooks: BlockHooks::default(),
@@ -171,6 +172,7 @@ fn backpressure_blocks_processor_when_downstream_queue_full_and_resumes() {
             kind: BlockKind::Queue {
                 capacity: Some(1),
                 discipline: QueueDiscipline::Fifo,
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out")],
             hooks: BlockHooks::default(),
@@ -305,6 +307,7 @@ fn queue_priority_discipline_dequeues_highest_priority_first() {
                     attr: "prio".into(),
                     ascending: true,
                 },
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out")],
             hooks: BlockHooks::default(),

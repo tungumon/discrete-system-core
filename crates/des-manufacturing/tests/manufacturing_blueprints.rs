@@ -64,6 +64,7 @@ fn ported_five_blueprints_validate_and_simulate() {
         },
         CombinerMode::Transform {
             output_entity_type: "Kit".to_string(),
+            merge_attrs: false,
         },
     )
     .build();

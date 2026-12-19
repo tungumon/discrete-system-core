@@ -23,6 +23,7 @@ fn build_scoped_model() -> ModelIR {
                 kind: BlockKind::Queue {
                     capacity: Some(10),
                     discipline: Default::default(),
+                    timeout: None,
                 },
                 ports: vec![PortSpec::input("in"), PortSpec::output("out")],
                 hooks: BlockHooks::default(),

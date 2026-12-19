@@ -250,6 +250,7 @@ fn runtime_commands_swap_schedule_routing_discipline_and_enabled_state() {
                 kind: BlockKind::Queue {
                     capacity: Some(10),
                     discipline: QueueDiscipline::Fifo,
+                    timeout: None,
                 },
                 ports: vec![PortSpec::input("in"), PortSpec::output("out")],
                 hooks: BlockHooks::default(),

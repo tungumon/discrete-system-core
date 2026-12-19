@@ -47,6 +47,7 @@ fn rejects_zero_time_feedback_cycle() {
             kind: BlockKind::Queue {
                 capacity: None,
                 discipline: Default::default(),
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out")],
             hooks: BlockHooks::default(),
@@ -135,6 +136,7 @@ fn allows_feedback_cycle_containing_processor() {
             kind: BlockKind::Queue {
                 capacity: None,
                 discipline: Default::default(),
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out")],
             hooks: BlockHooks::default(),

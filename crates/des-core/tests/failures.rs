@@ -126,6 +126,7 @@ fn cycle_count_failure_triggers_after_exact_completed_cycles() {
             kind: BlockKind::Queue {
                 capacity: Some(5),
                 discipline: Default::default(),
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out")],
             hooks: BlockHooks::default(),

@@ -313,7 +313,7 @@
           }
         },
         {
-          "description": "Bounded or unbounded waiting buffer with pluggable dequeue discipline.",
+          "description": "Bounded or unbounded waiting buffer with pluggable dequeue discipline and optional request timeout.",
           "type": "object",
           "required": [
             "kind"
@@ -344,6 +344,18 @@
               "type": "string",
               "enum": [
                 "queue"
+              ]
+            },
+            "timeout": {
+              "description": "Optional zero-polling request timeout expression; waiting entities exceeding it are evicted to `exception`.",
+              "default": null,
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           }
@@ -805,6 +817,11 @@
             "output_entity_type"
           ],
           "properties": {
+            "merge_attrs": {
+              "description": "When `true`, merges attributes from all consumed inputs in deterministic port order.",
+              "default": false,
+              "type": "boolean"
+            },
             "mode": {
               "type": "string",
               "enum": [
@@ -2933,6 +2950,11 @@
               "items": {
                 "$ref": "#/definitions/DisassembleOutput"
               }
+            },
+            "preserve_attrs": {
+              "description": "When `true`, clones all attributes of the incoming entity onto every emitted child.",
+              "default": false,
+              "type": "boolean"
             }
           }
         }

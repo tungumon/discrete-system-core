@@ -38,6 +38,7 @@ fn simple_model(interarrival: u64, proc_dur: u64, max_entities: u64) -> ModelIR 
                 kind: BlockKind::Queue {
                     capacity: Some(10),
                     discipline: QueueDiscipline::Fifo,
+                    timeout: None,
                 },
                 ports: vec![PortSpec::input("in"), PortSpec::output("out")],
                 hooks: BlockHooks::default(),
@@ -125,7 +126,7 @@ fn entity_lead_time_breaks_down_value_add_wait_and_blocked() {
             },
             BlockSpec {
                 id: "q".into(),
-                kind: BlockKind::Queue { capacity: Some(10), discipline: QueueDiscipline::Fifo },
+                kind: BlockKind::Queue { capacity: Some(10), discipline: QueueDiscipline::Fifo, timeout: None },
                 ports: vec![PortSpec::input("in"), PortSpec::output("out")],
                 hooks: BlockHooks::default(),
                 enabled: true,

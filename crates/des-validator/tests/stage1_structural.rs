@@ -211,6 +211,7 @@ fn warns_on_unreachable_and_dead_end_blocks() {
             kind: BlockKind::Queue {
                 capacity: None,
                 discipline: Default::default(),
+                timeout: None,
             },
             ports: vec![PortSpec::input("in"), PortSpec::output("out").with_required(false)],
             hooks: BlockHooks::default(),

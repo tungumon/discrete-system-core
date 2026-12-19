@@ -97,6 +97,7 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 kind: BlockKind::Queue {
                     capacity: Some(10),
                     discipline: QueueDiscipline::Fifo,
+                    timeout: None,
                 },
                 ports: vec![
                     PortSpec::input("in"),
@@ -200,6 +201,7 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                 kind: BlockKind::Combiner {
                     mode: CombinerMode::Transform {
                         output_entity_type: "Assembly".to_string(),
+                        merge_attrs: false,
                     },
                     recipe,
                 },
@@ -221,6 +223,7 @@ fn full_model_ir_json_round_trip_is_deterministic() {
                             entity_type: "Part".to_string(),
                             count: 2,
                         }],
+                        preserve_attrs: false,
                     },
                 },
                 ports: vec![PortSpec::input("in"), PortSpec::output("out_a")],
