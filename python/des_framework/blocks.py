@@ -155,6 +155,7 @@ class Queue(metaclass=SealedMeta):
         *,
         capacity: int | None = None,
         discipline: QueueDiscipline | None = None,
+        timeout: Any = None,
         entity_type: str | None = None,
         in_guard: Any = None,
         out_guard: Any = None,
@@ -167,17 +168,24 @@ class Queue(metaclass=SealedMeta):
         on_exception: list[Effect] | None = None,
     ) -> None:
         disc_ir = discipline.to_ir() if discipline is not None else QueueDiscipline.fifo().to_ir()
+        timeout_ir = coerce_expr(timeout, "timeout").to_ir() if timeout is not None else None
+        ports = [
+            _port_ir("in", "input", entity_type=entity_type, guard=in_guard),
+            _port_ir("out", "output", entity_type=entity_type, guard=out_guard, routing=routing),
+        ]
+        if timeout_ir is not None:
+            ports.append(
+                _port_ir("timeout", "output", entity_type=entity_type, required=False, is_exception=True)
+            )
         self._spec = {
             "id": block_id,
             "kind": {
                 "kind": "queue",
                 "capacity": int(capacity) if capacity is not None else None,
                 "discipline": disc_ir,
+                "timeout": timeout_ir,
             },
-            "ports": [
-                _port_ir("in", "input", entity_type=entity_type, guard=in_guard),
-                _port_ir("out", "output", entity_type=entity_type, guard=out_guard, routing=routing),
-            ],
+            "ports": ports,
             "hooks": _hooks_ir(on_enter, on_exit, on_complete, on_exception),
             "enabled": bool(enabled),
             "layout": normalize_layout(layout),
@@ -297,6 +305,7 @@ class Combiner(metaclass=SealedMeta):
         mode: str = "container",
         recipe: dict[str, int] | None = None,
         output_entity_type: str | None = None,
+        merge_attrs: bool = False,
         input_entity_types: dict[str, str] | None = None,
         input_guards: dict[str, Any] | None = None,
         out_guard: Any = None,
@@ -315,7 +324,11 @@ class Combiner(metaclass=SealedMeta):
         elif mode == "transform":
             if not output_entity_type:
                 raise ValueError("Combiner in 'transform' mode requires output_entity_type")
-            mode_ir = {"mode": "transform", "output_entity_type": output_entity_type}
+            mode_ir = {
+                "mode": "transform",
+                "output_entity_type": output_entity_type,
+                "merge_attrs": bool(merge_attrs),
+            }
             out_type = output_entity_type
         else:
             raise ValueError(f"Combiner mode must be 'container' or 'transform', got {mode!r}")
@@ -354,6 +367,7 @@ class Splitter(metaclass=SealedMeta):
         *,
         mode: str = "unpack",
         outputs: list[dict[str, Any]] | None = None,
+        preserve_attrs: bool = False,
         in_guard: Any = None,
         out_guard: Any = None,
         routing: RoutingPolicy | None = None,
@@ -379,7 +393,11 @@ class Splitter(metaclass=SealedMeta):
                 }
                 for o in outputs
             ]
-            mode_ir = {"mode": "disassemble", "outputs": spec_outputs}
+            mode_ir = {
+                "mode": "disassemble",
+                "outputs": spec_outputs,
+                "preserve_attrs": bool(preserve_attrs),
+            }
             seen: set[str] = set()
             for o in spec_outputs:
                 if o["port"] not in seen:

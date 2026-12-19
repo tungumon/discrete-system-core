@@ -458,6 +458,391 @@ pub fn build_manufacturing_blueprint_json(config_json: &str) -> PyResult<String>
         .map_err(|e| PyValueError::new_err(format!("failed to serialize blueprint: {e}")))
 }
 
+#[derive(serde::Deserialize)]
+#[serde(tag = "blueprint_kind", rename_all = "snake_case")]
+enum PySoftwareConfig {
+    AppService {
+        name: String,
+        latency: des_ir::Expr,
+        #[serde(default = "default_one_u32")]
+        concurrency: u32,
+        #[serde(default)]
+        queue_capacity: Option<u32>,
+        #[serde(default)]
+        discipline: des_ir::QueueDiscipline,
+        #[serde(default)]
+        request_timeout: Option<des_ir::Expr>,
+        #[serde(default)]
+        thread_pool: Option<String>,
+        #[serde(default = "default_one_u32")]
+        thread_units: u32,
+        #[serde(default)]
+        schedule: Option<String>,
+        #[serde(default)]
+        failures: Vec<des_ir::FailureModelSpec>,
+        #[serde(default)]
+        interrupt_policy: des_ir::InterruptPolicy,
+        #[serde(default)]
+        exception_port: bool,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    LoadBalancer {
+        name: String,
+        #[serde(default = "default_two_usize")]
+        backends: usize,
+        backend_latency: des_ir::Expr,
+        #[serde(default = "default_one_u32")]
+        backend_concurrency: u32,
+        #[serde(default = "default_shortest_queue")]
+        routing: des_ir::RoutingPolicy,
+        #[serde(default)]
+        queue_capacity: Option<u32>,
+        #[serde(default)]
+        request_timeout: Option<des_ir::Expr>,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    ApiGateway {
+        name: String,
+        gateway_latency: des_ir::Expr,
+        #[serde(default = "default_eight_u32")]
+        concurrency: u32,
+        #[serde(default)]
+        request_timeout: Option<des_ir::Expr>,
+        #[serde(default)]
+        scatter_branches: Vec<String>,
+        #[serde(default = "default_api_response")]
+        output_entity_type: String,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    RateLimiter {
+        name: String,
+        max_in_flight: u32,
+        check_latency: des_ir::Expr,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    CircuitBreaker {
+        name: String,
+        failure_threshold: i64,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    CacheLayer {
+        name: String,
+        hit_rate: f64,
+        lookup_latency: des_ir::Expr,
+        #[serde(default = "default_eight_u32")]
+        concurrency: u32,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    Database {
+        name: String,
+        max_connections: u32,
+        query_latency: des_ir::Expr,
+        #[serde(default = "default_one_u32")]
+        io_concurrency: u32,
+        #[serde(default)]
+        request_timeout: Option<des_ir::Expr>,
+        #[serde(default)]
+        failures: Vec<des_ir::FailureModelSpec>,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    ReplicatedDatabase {
+        name: String,
+        replicas: usize,
+        write_latency: des_ir::Expr,
+        read_latency: des_ir::Expr,
+        #[serde(default = "default_four_u32")]
+        node_concurrency: u32,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    MessageBroker {
+        name: String,
+        consumers: u32,
+        process_latency: des_ir::Expr,
+        #[serde(default)]
+        failure_prob: f64,
+        #[serde(default)]
+        max_retries: i64,
+        #[serde(default)]
+        queue_capacity: Option<u32>,
+        #[serde(default)]
+        message_timeout: Option<des_ir::Expr>,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    StreamProcessor {
+        name: String,
+        batch_size: u32,
+        batch_latency: des_ir::Expr,
+        #[serde(default = "default_one_u32")]
+        concurrency: u32,
+        #[serde(default)]
+        queue_capacity: Option<u32>,
+        #[serde(default)]
+        event_timeout: Option<des_ir::Expr>,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    GpuCluster {
+        name: String,
+        gpu_replicas: usize,
+        kv_cache_slots: u32,
+        #[serde(default = "default_four_u32")]
+        replica_concurrency: u32,
+        inference_latency: des_ir::Expr,
+        #[serde(default = "default_shortest_queue")]
+        routing: des_ir::RoutingPolicy,
+        #[serde(default)]
+        request_timeout: Option<des_ir::Expr>,
+        #[serde(default)]
+        failures: Vec<des_ir::FailureModelSpec>,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+    LlmInferenceEngine {
+        name: String,
+        prefill_duration: des_ir::Expr,
+        decode_duration: des_ir::Expr,
+        kv_cache_slots: u32,
+        #[serde(default = "default_one_u32")]
+        prefill_concurrency: u32,
+        #[serde(default = "default_eight_u32")]
+        max_batch_size: u32,
+        #[serde(default)]
+        prefix_cache_hit_rate: Option<f64>,
+        #[serde(default)]
+        request_timeout: Option<des_ir::Expr>,
+        #[serde(default)]
+        failures: Vec<des_ir::FailureModelSpec>,
+        #[serde(default)]
+        entity_type: Option<String>,
+    },
+}
+
+fn default_two_usize() -> usize {
+    2
+}
+fn default_four_u32() -> u32 {
+    4
+}
+fn default_eight_u32() -> u32 {
+    8
+}
+fn default_api_response() -> String {
+    "ApiResponse".to_string()
+}
+
+/// Builds a canonical `des-software` [`des_ir::CompositeBlueprint`] from JSON config.
+#[pyfunction]
+pub fn build_software_blueprint_json(config_json: &str) -> PyResult<String> {
+    let cfg: PySoftwareConfig = serde_json::from_str(config_json)
+        .map_err(|e| PyValueError::new_err(format!("invalid software blueprint config: {e}")))?;
+
+    let bp = match cfg {
+        PySoftwareConfig::AppService {
+            name,
+            latency,
+            concurrency,
+            queue_capacity,
+            discipline,
+            request_timeout,
+            thread_pool,
+            thread_units,
+            schedule,
+            failures,
+            interrupt_policy,
+            exception_port,
+            entity_type,
+        } => des_software::AppServiceBuilder::new(name, latency)
+            .concurrency(concurrency)
+            .queue_capacity(queue_capacity)
+            .discipline(discipline)
+            .request_timeout(request_timeout)
+            .thread_pool(thread_pool, thread_units)
+            .schedule(schedule)
+            .failures(failures)
+            .interrupt_policy(interrupt_policy)
+            .exception_port(exception_port)
+            .entity_type(entity_type)
+            .build(),
+        PySoftwareConfig::LoadBalancer {
+            name,
+            backends,
+            backend_latency,
+            backend_concurrency,
+            routing,
+            queue_capacity,
+            request_timeout,
+            entity_type,
+        } => des_software::LoadBalancerBuilder::new(name, backends, backend_latency)
+            .backend_concurrency(backend_concurrency)
+            .routing(routing)
+            .queue_capacity(queue_capacity)
+            .request_timeout(request_timeout)
+            .entity_type(entity_type)
+            .build(),
+        PySoftwareConfig::ApiGateway {
+            name,
+            gateway_latency,
+            concurrency,
+            request_timeout,
+            scatter_branches,
+            output_entity_type,
+            entity_type,
+        } => {
+            let mut b = des_software::ApiGatewayBuilder::new(name, gateway_latency)
+                .concurrency(concurrency)
+                .request_timeout(request_timeout)
+                .entity_type(entity_type);
+            if !scatter_branches.is_empty() {
+                b = b.scatter_gather(scatter_branches, output_entity_type);
+            }
+            b.build()
+        }
+        PySoftwareConfig::RateLimiter {
+            name,
+            max_in_flight,
+            check_latency,
+            entity_type,
+        } => des_software::RateLimiterBuilder::new(name, max_in_flight)
+            .check_latency(check_latency)
+            .entity_type(entity_type)
+            .build(),
+        PySoftwareConfig::CircuitBreaker {
+            name,
+            failure_threshold,
+            entity_type,
+        } => des_software::CircuitBreakerBuilder::new(name, failure_threshold)
+            .entity_type(entity_type)
+            .build(),
+        PySoftwareConfig::CacheLayer {
+            name,
+            hit_rate,
+            lookup_latency,
+            concurrency,
+            entity_type,
+        } => des_software::CacheLayerBuilder::new(name, hit_rate, lookup_latency)
+            .concurrency(concurrency)
+            .entity_type(entity_type)
+            .build(),
+        PySoftwareConfig::Database {
+            name,
+            max_connections,
+            query_latency,
+            io_concurrency,
+            request_timeout,
+            failures,
+            entity_type,
+        } => des_software::DatabaseBuilder::new(name, max_connections, query_latency)
+            .io_concurrency(io_concurrency)
+            .request_timeout(request_timeout)
+            .failures(failures)
+            .entity_type(entity_type)
+            .build(),
+        PySoftwareConfig::ReplicatedDatabase {
+            name,
+            replicas,
+            write_latency,
+            read_latency,
+            node_concurrency,
+            entity_type,
+        } => des_software::ReplicatedDatabaseBuilder::new(
+            name,
+            replicas,
+            write_latency,
+            read_latency,
+        )
+        .node_concurrency(node_concurrency)
+        .entity_type(entity_type)
+        .build(),
+        PySoftwareConfig::MessageBroker {
+            name,
+            consumers,
+            process_latency,
+            failure_prob,
+            max_retries,
+            queue_capacity,
+            message_timeout,
+            entity_type,
+        } => des_software::MessageBrokerBuilder::new(name, consumers, process_latency)
+            .retry_policy(failure_prob, max_retries)
+            .queue_capacity(queue_capacity)
+            .message_timeout(message_timeout)
+            .entity_type(entity_type)
+            .build(),
+        PySoftwareConfig::StreamProcessor {
+            name,
+            batch_size,
+            batch_latency,
+            concurrency,
+            queue_capacity,
+            event_timeout,
+            entity_type,
+        } => des_software::StreamProcessorBuilder::new(name, batch_size, batch_latency)
+            .concurrency(concurrency)
+            .queue_capacity(queue_capacity)
+            .event_timeout(event_timeout)
+            .entity_type(entity_type)
+            .build(),
+        PySoftwareConfig::GpuCluster {
+            name,
+            gpu_replicas,
+            kv_cache_slots,
+            replica_concurrency,
+            inference_latency,
+            routing,
+            request_timeout,
+            failures,
+            entity_type,
+        } => des_software::GpuClusterBuilder::new(
+            name,
+            gpu_replicas,
+            kv_cache_slots,
+            inference_latency,
+        )
+        .replica_concurrency(replica_concurrency)
+        .routing(routing)
+        .request_timeout(request_timeout)
+        .failures(failures)
+        .entity_type(entity_type)
+        .build(),
+        PySoftwareConfig::LlmInferenceEngine {
+            name,
+            prefill_duration,
+            decode_duration,
+            kv_cache_slots,
+            prefill_concurrency,
+            max_batch_size,
+            prefix_cache_hit_rate,
+            request_timeout,
+            failures,
+            entity_type,
+        } => des_software::LlmInferenceEngineBuilder::new(
+            name,
+            prefill_duration,
+            decode_duration,
+            kv_cache_slots,
+        )
+        .prefill_concurrency(prefill_concurrency)
+        .max_batch_size(max_batch_size)
+        .prefix_cache_hit_rate(prefix_cache_hit_rate)
+        .request_timeout(request_timeout)
+        .failures(failures)
+        .entity_type(entity_type)
+        .build(),
+    };
+
+    serde_json::to_string(&bp)
+        .map_err(|e| PyValueError::new_err(format!("failed to serialize blueprint: {e}")))
+}
+
 /// Python native extension module `des_framework._native`.
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -465,6 +850,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(viz_bundle_schema_json, m)?)?;
     m.add_function(wrap_pyfunction!(validate_ir_json, m)?)?;
     m.add_function(wrap_pyfunction!(build_manufacturing_blueprint_json, m)?)?;
+    m.add_function(wrap_pyfunction!(build_software_blueprint_json, m)?)?;
     m.add_class::<PySimulation>()?;
     Ok(())
 }
