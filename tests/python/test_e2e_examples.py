@@ -23,6 +23,11 @@ EXAMPLES = [
     ("llm_rag_serving_pipeline", 500, 7),
     ("hospital_emergency_department", 400, 19),
     ("warehouse_fulfillment_logistics", 300, 31),
+    ("semiconductor_wafer_fab", 3 * 24 * 60, 23),
+    ("fintech_payment_clearing", 350, 55),
+    ("airport_baggage_security", 300, 101),
+    ("contact_center", 400, 5),
+    ("cicd_build_pipeline", 300, 3),
 ]
 
 
@@ -141,6 +146,60 @@ def test_warehouse_fulfillment_logistics_domain_invariants():
     assert res["pack_a_exits"] > 0
     assert res["pack_b_exits"] > 0
     assert res["pack_a_exits"] + res["pack_b_exits"] == 15
+
+
+def test_semiconductor_wafer_fab_domain_invariants():
+    from examples import semiconductor_wafer_fab
+
+    res = semiconductor_wafer_fab.run_example(stop_tick=3 * 24 * 60, seed=23)
+    assert res["polling_events"] == 0
+    # All 10 wafer lots eventually pass metrology QC; re-entrant rework means etch_runs >= 10.
+    assert res["qualified"] == 10
+    assert res["etch_runs"] >= 10
+    assert res["etch_runs"] > 10
+
+
+def test_fintech_payment_clearing_domain_invariants():
+    from examples import fintech_payment_clearing
+
+    res = fintech_payment_clearing.run_example(stop_tick=350, seed=55)
+    assert res["polling_events"] == 0
+    total = res["settled"] + res["fallback"] + res["timed_out"] + res["dlq"]
+    assert total == 12
+    assert res["settled"] > 0
+
+
+def test_airport_baggage_security_domain_invariants():
+    from examples import airport_baggage_security
+
+    res = airport_baggage_security.run_example(stop_tick=300, seed=101)
+    assert res["polling_events"] == 0
+    assert res["rejected_commands"] == []
+    # All 16 passengers clear either primary customs or secondary inspection.
+    assert res["cleared"] + res["secondary_cleared"] == 16
+    assert res["cleared"] > 0
+    assert res["secondary_cleared"] > 0
+
+
+def test_contact_center_domain_invariants():
+    from examples import contact_center
+
+    res = contact_center.run_example(stop_tick=400, seed=5)
+    assert res["polling_events"] == 0
+    # All 20 callers are either resolved by agents or abandon after the 30-tick hold timeout.
+    assert res["resolved"] + res["abandoned"] == 20
+    assert res["resolved"] > 0
+    assert res["abandoned"] > 0
+
+
+def test_cicd_build_pipeline_domain_invariants():
+    from examples import cicd_build_pipeline
+
+    res = cicd_build_pipeline.run_example(stop_tick=300, seed=3)
+    assert res["polling_events"] == 0
+    # All 6 commits fan out, rejoin with merged attrs (deploy_cost=4 + tests_passed=1 + lint_passed=1 = 6), and deploy.
+    assert res["deployed"] == 6
+    assert res["deploy_latency"] == pytest.approx(6.0)
 
 
 def test_examples_verify_requirements_and_diagnose_bottlenecks_via_mcp():
