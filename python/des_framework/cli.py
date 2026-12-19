@@ -110,6 +110,71 @@ def _cmd_check_env(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_diagram_source(spec_str: str) -> tuple[object, str]:
+    """Load a Model/CompiledModel/ModelIR from a JSON file or Python ``script.py[:attr]``."""
+    import importlib.util
+
+    from .model import CompiledModel, Model
+
+    attr_name: str | None = None
+    file_part = spec_str
+    if ":" in spec_str and not Path(spec_str).exists():
+        maybe_file, maybe_attr = spec_str.rsplit(":", 1)
+        if maybe_file.endswith(".py"):
+            file_part = maybe_file
+            attr_name = maybe_attr
+
+    path = Path(file_part)
+    if not path.exists():
+        raise FileNotFoundError(f"Input file not found: {path}")
+
+    if path.suffix.lower() == ".json":
+        return json.loads(path.read_text(encoding="utf-8")), path.stem
+
+    if path.suffix.lower() == ".py":
+        mod_spec = importlib.util.spec_from_file_location("_des_diagram_target", path)
+        if mod_spec is None or mod_spec.loader is None:
+            raise RuntimeError(f"Could not load Python script: {path}")
+        mod = importlib.util.module_from_spec(mod_spec)
+        mod_spec.loader.exec_module(mod)
+        if attr_name is not None:
+            if not hasattr(mod, attr_name):
+                raise AttributeError(f"Attribute '{attr_name}' not found in {path}")
+            target = getattr(mod, attr_name)
+            if callable(target):
+                target = target()
+            return target, path.stem
+        for val in vars(mod).values():
+            if isinstance(val, (Model, CompiledModel)):
+                return val, path.stem
+        raise ValueError(
+            f"No Model or CompiledModel instance found in {path}; specify '{path}:<attr_or_factory>'."
+        )
+
+    raise ValueError(f"Unsupported input file type '{path.suffix}' (expected .json or .py)")
+
+
+def _cmd_diagram(args: argparse.Namespace) -> int:
+    from .diagram import export_diagram
+
+    try:
+        source, stem = _load_diagram_source(args.input)
+        out_path = Path(args.output) if args.output else Path(f"{stem}.diagram.html")
+        written = export_diagram(
+            source,
+            out_path,
+            include_validation=not args.no_validate,
+            title=args.title,
+            view=args.view,
+            max_revisits=args.max_revisits,
+        )
+    except Exception as exc:
+        print(f"Error generating diagram: {exc}", file=sys.stderr)
+        return 2
+    print(str(written))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point for the ``des`` console script."""
     parser = argparse.ArgumentParser(prog="des", description="discrete-event-core developer & agent CLI")
@@ -127,6 +192,40 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     p_env = sub.add_parser("check-env", help="Check local Rust, Python, Node, and des-mcp toolchains")
     p_env.set_defaults(func=_cmd_check_env)
+
+    p_diag = sub.add_parser(
+        "diagram",
+        help="Generate a self-contained static HTML architecture diagram from a ModelIR JSON or Python script",
+    )
+    p_diag.add_argument(
+        "input",
+        help="Path to a ModelIR .json file or Python script (script.py or script.py:attr_or_factory)",
+    )
+    p_diag.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Output HTML file path (default: <input_stem>.diagram.html)",
+    )
+    p_diag.add_argument(
+        "--no-validate",
+        action="store_true",
+        help="Skip running des-validator diagnostics on the model",
+    )
+    p_diag.add_argument("--title", default=None, help="Optional custom HTML page title")
+    p_diag.add_argument(
+        "--view",
+        choices=("block", "process"),
+        default="block",
+        help="Initial view mode: 'block' (one node per block) or 'process' (left-to-right value stream map)",
+    )
+    p_diag.add_argument(
+        "--max-revisits",
+        type=int,
+        default=2,
+        help="Maximum times a reused block is unrolled in process view (default: 2)",
+    )
+    p_diag.set_defaults(func=_cmd_diagram)
 
     ns = parser.parse_args(argv)
     return int(ns.func(ns))
