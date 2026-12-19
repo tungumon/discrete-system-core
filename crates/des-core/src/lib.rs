@@ -19,12 +19,13 @@ pub mod rng;
 pub mod routing;
 pub mod simulation;
 pub mod stats;
+pub(crate) mod takt;
 pub mod variables;
 pub mod viz_recorder;
 
 pub use compiler::{ModuleEntry, ModuleTree};
 pub use des_ir::{
-    AllKpisSnapshot, BlockKpiSnapshot, ModuleKpiSnapshot, PoolKpiSnapshot, TraceEvent,
+    AllKpisSnapshot, BlockKpiSnapshot, ModuleKpiSnapshot, PoolKpiSnapshot, TaktLineKpi, TraceEvent,
     TraceEventKind,
 };
 pub use entity::EntitySnapshot;

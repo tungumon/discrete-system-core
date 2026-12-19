@@ -119,12 +119,14 @@ impl Observability {
                 pools.insert(pkey, pk);
             }
         }
+        let takt_lines = sim.takt_line_kpis(now);
         AllKpisSnapshot {
             at_tick: now.0,
             polling_events: sim.polling_events_count(),
             blocks,
             modules,
             pools,
+            takt_lines,
         }
     }
 }

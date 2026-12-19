@@ -1,14 +1,14 @@
 //! Encapsulated discrete-event `Simulation` kernel driving all primitives reactively.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use des_ir::{
     extract_dependencies, AllKpisSnapshot, BlockHooks, BlockId, BlockKind, BlockStateKind,
     CalendarAnchor, CombinerMode, Dependency, EdgeSpec, Effect, EntityId, Expr, FailureTrigger,
     InterruptPolicy, KpiTimePoint, LayoutHint, ModelIR, ModuleId, ModuleNode, PoolId,
-    PoolKpiSnapshot, PortDirection, PortId, QueueDiscipline, RoutingPolicy, SplitterMode, Tick,
-    TraceEvent, TraceEventKind, TransitionPolicy, Value, VizBundle, VizEntitySummary,
-    VizEventDelta, VizKeyframe, VizTopologyBlock,
+    PoolKpiSnapshot, PortDirection, PortId, QueueDiscipline, RoutingPolicy, SplitterMode,
+    TaktLineKpi, Tick, TraceEvent, TraceEventKind, TransitionPolicy, Value, ViolationPolicy,
+    VizBundle, VizEntitySummary, VizEventDelta, VizKeyframe, VizTopologyBlock,
 };
 use des_validator::{validate_dynamic_connect, Diagnostic, TopologyView, ValidationReport};
 
@@ -29,6 +29,7 @@ use crate::reactive::{Signal, SubscriptionTable};
 use crate::rng::RngStreams;
 use crate::routing::{select_route_with_ctx, RouteCandidate, RoutingState};
 use crate::stats::{BlockStats, BlockStatsSnapshot};
+use crate::takt::{EolJob, TaktEntity, TaktLineState, TaskProgress, TaskStatus};
 use crate::variables::VariableStore;
 use crate::viz_recorder::{VizConfig, VizRecorder};
 
@@ -41,6 +42,9 @@ enum SimEvent {
     PoolScheduleTransition { pool: PoolId },
     FailureTrigger { block: BlockId, failure_idx: usize },
     RepairComplete { block: BlockId, failure_idx: usize },
+    TaktPulse { block: BlockId },
+    TaktTaskComplete { block: BlockId, station_idx: usize, job_id: u64 },
+    TaktEolComplete { block: BlockId, job_id: u64 },
 }
 
 #[derive(Clone, Debug)]
@@ -144,6 +148,7 @@ enum BlockBehavior {
     Splitter(SplitterState),
     Seize(SeizeState),
     Release(ReleaseState),
+    TaktLine(TaktLineState),
 }
 
 #[derive(Clone, Debug)]
@@ -175,6 +180,7 @@ impl BlockRuntime {
             BlockBehavior::Splitter(_) => "splitter",
             BlockBehavior::Seize(_) => "seize",
             BlockBehavior::Release(_) => "release",
+            BlockBehavior::TaktLine(_) => "takt_line",
         }
     }
 
@@ -182,6 +188,7 @@ impl BlockRuntime {
         match &self.behavior {
             BlockBehavior::Queue(q) => q.capacity,
             BlockBehavior::Processor(p) => Some(p.capacity),
+            BlockBehavior::TaktLine(tl) => Some(tl.slots.len() as u32),
             _ => None,
         }
     }
@@ -224,6 +231,17 @@ impl BlockRuntime {
                     push(e);
                 }
             }
+            BlockBehavior::TaktLine(tl) => {
+                for slot in &tl.slots {
+                    if let Some(occ) = &slot.occupant {
+                        push(&occ.entity);
+                    }
+                }
+                tl.eol_waiting.iter().for_each(|te| push(&te.entity));
+                tl.eol_in_flight.iter().for_each(|j| push(&j.entity));
+                tl.completed.iter().for_each(&mut push);
+                tl.exception_pending.iter().for_each(&mut push);
+            }
         }
         out
     }
@@ -256,11 +274,15 @@ impl BlockRuntime {
             BlockBehavior::Splitter(sp) => sp.output_pending.len() as u32,
             BlockBehavior::Seize(sz) => sz.pending.is_some() as u32,
             BlockBehavior::Release(rl) => rl.pending.is_some() as u32,
+            BlockBehavior::TaktLine(tl) => tl.total_wip(),
         }
     }
 
     fn is_zero_time(&self) -> bool {
-        !matches!(self.behavior, BlockBehavior::Processor(_))
+        !matches!(
+            self.behavior,
+            BlockBehavior::Processor(_) | BlockBehavior::TaktLine(_)
+        )
     }
 
     fn compute_state(&self) -> BlockStateKind {
@@ -322,6 +344,15 @@ impl BlockRuntime {
             BlockBehavior::Release(rl) => {
                 if rl.pending.is_some() {
                     BlockStateKind::Blocked
+                } else {
+                    BlockStateKind::Idle
+                }
+            }
+            BlockBehavior::TaktLine(tl) => {
+                if tl.blocked_hold_since.is_some() || !tl.completed.is_empty() {
+                    BlockStateKind::Blocked
+                } else if tl.is_actively_working() || tl.has_any_station_occupant() {
+                    BlockStateKind::Busy
                 } else {
                     BlockStateKind::Idle
                 }
@@ -602,6 +633,9 @@ impl Simulation {
                         units: *units,
                         pending: None,
                     })
+                }
+                BlockKind::TaktLine(spec) => {
+                    BlockBehavior::TaktLine(TaktLineState::new(spec.clone()))
                 }
                 BlockKind::Composite { .. } => continue,
             };
@@ -1333,6 +1367,15 @@ impl Simulation {
             SimEvent::RepairComplete { block, failure_idx } => {
                 self.handle_repair_complete(block, failure_idx)
             }
+            SimEvent::TaktPulse { block } => self.handle_takt_pulse(block),
+            SimEvent::TaktTaskComplete {
+                block,
+                station_idx,
+                job_id,
+            } => self.handle_takt_task_complete(block, station_idx, job_id),
+            SimEvent::TaktEolComplete { block, job_id } => {
+                self.handle_takt_eol_complete(block, job_id)
+            }
         }
     }
 
@@ -1947,6 +1990,19 @@ impl Simulation {
                     rl.pending.as_ref().map(|e| e.attrs().clone()),
                     false,
                 ),
+                BlockBehavior::TaktLine(tl) => {
+                    if let (Some(exc_pid), Some(exc_ent)) =
+                        (b.exception_output, tl.exception_pending.front())
+                    {
+                        (Some(exc_pid), Some(exc_ent.attrs().clone()), true)
+                    } else {
+                        (
+                            b.primary_output(),
+                            tl.completed.front().map(|e| e.attrs().clone()),
+                            false,
+                        )
+                    }
+                }
                 BlockBehavior::Sink(_) => return false,
             };
             let (Some(out_port), Some(attrs)) = (out_port, peek) else {
@@ -2038,6 +2094,13 @@ impl Simulation {
                 BlockBehavior::Splitter(sp) => sp.output_pending.pop_front().map(|(_, e)| e),
                 BlockBehavior::Seize(sz) => sz.pending.take(),
                 BlockBehavior::Release(rl) => rl.pending.take(),
+                BlockBehavior::TaktLine(tl) => {
+                    if is_exception_push {
+                        tl.exception_pending.pop_front()
+                    } else {
+                        tl.completed.pop_front()
+                    }
+                }
                 BlockBehavior::Sink(_) => None,
             };
             let Some(e) = e else {
@@ -2078,6 +2141,22 @@ impl Simulation {
         }
         self.refresh_block_state(from_id);
         self.notify_upstream_of(from_id);
+
+        // Reactively release TaktLine if it was waiting on a blocked downstream output.
+        let release_blocked_takt = self
+            .blocks
+            .get(from_id.0 as usize)
+            .is_some_and(|b| match &b.behavior {
+                BlockBehavior::TaktLine(tl) => {
+                    tl.blocked_hold_since.is_some()
+                        && !tl.must_hold_for_blocked_output()
+                        && !tl.must_hold_for_andon()
+                }
+                _ => false,
+            });
+        if release_blocked_takt {
+            self.takt_execute_shift(from_id);
+        }
 
         self.accept_entity(to_id, to_port, entity);
         self.wake_queue.push_back(to_id);
@@ -2137,6 +2216,7 @@ impl Simulation {
                     }
                 }
                 BlockBehavior::Release(rl) => rl.pending.is_none(),
+                BlockBehavior::TaktLine(tl) => tl.can_accept_entry(),
                 BlockBehavior::Source(_) => false,
             };
             (room, b.module, b.guards.get(to_port).cloned(), wait_info)
@@ -2170,6 +2250,7 @@ impl Simulation {
         self.apply_effects(to_id, module, &hooks, Some(&mut entity));
 
         let mut proc_start: Option<(Expr, Entity)> = None;
+        let mut takt_entry: Option<Entity> = None;
         let mut released_pool: Option<(PoolId, Vec<WaiterTarget>)> = None;
         let mut exited_entity: Option<(u64, String)> = None;
         let mut seized_pool: Option<PoolId> = None;
@@ -2274,6 +2355,9 @@ impl Simulation {
                     }
                     rl.pending = Some(entity);
                 }
+                BlockBehavior::TaktLine(_) => {
+                    takt_entry = Some(entity);
+                }
                 BlockBehavior::Source(_) => {}
             }
         }
@@ -2325,12 +2409,618 @@ impl Simulation {
             self.arm_busy_failures(to_id);
         }
 
+        if let Some(ent) = takt_entry {
+            self.takt_accept_entry(to_id, module, ent);
+        }
+
         if let Some((pool_id, woken_targets)) = released_pool {
             self.dispatch_woken_pool_targets(pool_id, woken_targets);
         }
 
         self.refresh_block_state(to_id);
         self.emit_signal(&Signal::BlockOccupancyChanged(to_id));
+    }
+
+    pub(crate) fn takt_line_kpis(&self, at: Tick) -> BTreeMap<String, TaktLineKpi> {
+        let mut out = BTreeMap::new();
+        for b in self.blocks.iter() {
+            if let BlockBehavior::TaktLine(tl) = &b.behavior {
+                out.insert(b.path.clone(), tl.kpi_snapshot(&b.path, at));
+            }
+        }
+        out
+    }
+
+    fn takt_accept_entry(&mut self, block_id: BlockId, module: ModuleId, mut entity: Entity) {
+        let now = self.clock.now();
+        entity.transition_phase(EntityPhase::ValueAdd, now);
+
+        let (spec, station_index) = {
+            let Some(b) = self.blocks.get(block_id.0 as usize) else {
+                return;
+            };
+            let BlockBehavior::TaktLine(tl) = &b.behavior else {
+                return;
+            };
+            (tl.spec.clone(), tl.station_index.clone())
+        };
+
+        let mut tasks = BTreeMap::new();
+        if let Some(tg) = &spec.task_graph {
+            for t in &tg.tasks {
+                let assigned_idx = station_index.get(&t.assigned_station).copied().unwrap_or(0);
+                let mut elig: BTreeSet<usize> = t
+                    .eligible_stations
+                    .iter()
+                    .filter_map(|sid| station_index.get(sid).copied())
+                    .collect();
+                elig.insert(assigned_idx);
+                let val = self.eval_for(block_id, module, &t.duration, Some(entity.attrs()));
+                let dur = as_duration_ticks(&val).unwrap_or(0);
+                tasks.insert(
+                    t.id.clone(),
+                    TaskProgress {
+                        task_id: t.id.clone(),
+                        assigned_station_idx: assigned_idx,
+                        eligible_station_idxs: elig,
+                        can_do_at_eol: t.can_do_at_eol,
+                        status: TaskStatus::Pending,
+                        remaining_ticks: dur,
+                        teardown_penalty_ticks: 0,
+                    },
+                );
+            }
+        } else {
+            for (idx, stn) in spec.stations.iter().enumerate() {
+                let dur = match &stn.duration {
+                    Some(expr) => {
+                        let val = self.eval_for(block_id, module, expr, Some(entity.attrs()));
+                        as_duration_ticks(&val).unwrap_or(0)
+                    }
+                    None => 0,
+                };
+                let tid = format!("__stn_{}", stn.id);
+                let mut elig = BTreeSet::new();
+                elig.insert(idx);
+                tasks.insert(
+                    tid.clone(),
+                    TaskProgress {
+                        task_id: tid,
+                        assigned_station_idx: idx,
+                        eligible_station_idxs: elig,
+                        can_do_at_eol: true,
+                        status: TaskStatus::Pending,
+                        remaining_ticks: dur,
+                        teardown_penalty_ticks: 0,
+                    },
+                );
+            }
+        }
+
+        let takt_ent = TaktEntity {
+            entity,
+            tasks,
+            had_traveled_work: false,
+        };
+
+        let schedule_first_pulse = {
+            let Some(b) = self.blocks.get_mut(block_id.0 as usize) else {
+                return;
+            };
+            let BlockBehavior::TaktLine(tl) = &mut b.behavior else {
+                return;
+            };
+            if let Some(slot0) = tl.slots.first_mut() {
+                slot0.occupant = Some(takt_ent);
+            }
+            if tl.pulse_event.is_none()
+                && tl.andon_hold_since.is_none()
+                && tl.blocked_hold_since.is_none()
+            {
+                Some(tl.spec.takt_time)
+            } else {
+                None
+            }
+        };
+
+        if let Some(tt) = schedule_first_pulse {
+            let seq = self
+                .fel
+                .schedule(Tick(now.0 + tt), 6, SimEvent::TaktPulse { block: block_id });
+            if let Some(BlockBehavior::TaktLine(tl)) = self
+                .blocks
+                .get_mut(block_id.0 as usize)
+                .map(|b| &mut b.behavior)
+            {
+                tl.pulse_event = Some(seq);
+            }
+        }
+
+        self.takt_start_next_task(block_id, 0);
+    }
+
+    fn takt_start_next_task(&mut self, block_id: BlockId, station_idx: usize) {
+        let now = self.clock.now();
+        loop {
+            enum NextAction {
+                None,
+                RouteException,
+                ImmediateComplete(String),
+                Schedule {
+                    task_id: String,
+                    remaining: u64,
+                },
+            }
+
+            let action = {
+                let Some(b) = self.blocks.get_mut(block_id.0 as usize) else {
+                    return;
+                };
+                let BlockBehavior::TaktLine(tl) = &mut b.behavior else {
+                    return;
+                };
+                if tl
+                    .slots
+                    .get(station_idx)
+                    .is_none_or(|s| s.occupant.is_none() || s.active_task_id.is_some())
+                {
+                    NextAction::None
+                } else {
+                    match tl.pick_next_runnable_task(station_idx) {
+                        Err(_) => NextAction::RouteException,
+                        Ok(None) => NextAction::None,
+                        Ok(Some(tid)) => {
+                            let rem = tl
+                                .slots
+                                .get(station_idx)
+                                .and_then(|s| s.occupant.as_ref())
+                                .and_then(|o| o.tasks.get(&tid))
+                                .map(|t| t.remaining_ticks)
+                                .unwrap_or(0);
+                            if rem == 0 {
+                                NextAction::ImmediateComplete(tid)
+                            } else {
+                                NextAction::Schedule {
+                                    task_id: tid,
+                                    remaining: rem,
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            match action {
+                NextAction::None => return,
+                NextAction::RouteException => {
+                    if let Some(BlockBehavior::TaktLine(tl)) = self
+                        .blocks
+                        .get_mut(block_id.0 as usize)
+                        .map(|b| &mut b.behavior)
+                    {
+                        tl.constraint_violations += 1;
+                        if let Some(occ) =
+                            tl.slots.get_mut(station_idx).and_then(|s| s.occupant.take())
+                        {
+                            tl.exception_pending.push_back(occ.entity);
+                        }
+                    }
+                    self.wake_queue.push_back(block_id);
+                    return;
+                }
+                NextAction::ImmediateComplete(tid) => {
+                    let routed = self.takt_finish_task_and_check_locks(block_id, station_idx, &tid);
+                    if routed {
+                        return;
+                    }
+                }
+                NextAction::Schedule { task_id, remaining } => {
+                    let ends_at = Tick(now.0 + remaining);
+                    let job_id = {
+                        let Some(BlockBehavior::TaktLine(tl)) = self
+                            .blocks
+                            .get_mut(block_id.0 as usize)
+                            .map(|b| &mut b.behavior)
+                        else {
+                            return;
+                        };
+                        let jid = tl.next_job_id;
+                        tl.next_job_id += 1;
+                        jid
+                    };
+                    let seq = self.fel.schedule(
+                        ends_at,
+                        4,
+                        SimEvent::TaktTaskComplete {
+                            block: block_id,
+                            station_idx,
+                            job_id,
+                        },
+                    );
+                    if let Some(BlockBehavior::TaktLine(tl)) = self
+                        .blocks
+                        .get_mut(block_id.0 as usize)
+                        .map(|b| &mut b.behavior)
+                    {
+                        if let Some(slot) = tl.slots.get_mut(station_idx) {
+                            if let Some(occ) = &mut slot.occupant {
+                                if let Some(tp) = occ.tasks.get_mut(&task_id) {
+                                    tp.status = TaskStatus::InProgress;
+                                }
+                            }
+                            slot.active_task_id = Some(task_id);
+                            slot.active_task_ends_at = Some(ends_at);
+                            slot.active_event = Some(seq);
+                            slot.active_job_id = job_id;
+                        }
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
+    fn takt_finish_task_and_check_locks(
+        &mut self,
+        block_id: BlockId,
+        station_idx: usize,
+        task_id: &str,
+    ) -> bool {
+        let (module, attrs, triggered_locks) = {
+            let Some(b) = self.blocks.get_mut(block_id.0 as usize) else {
+                return false;
+            };
+            let module = b.module;
+            let BlockBehavior::TaktLine(tl) = &mut b.behavior else {
+                return false;
+            };
+            let Some(slot) = tl.slots.get_mut(station_idx) else {
+                return false;
+            };
+            slot.active_task_id = None;
+            slot.active_task_ends_at = None;
+            slot.active_event = None;
+            let Some(occ) = &mut slot.occupant else {
+                return false;
+            };
+            if let Some(tp) = occ.tasks.get_mut(task_id) {
+                tp.status = TaskStatus::Completed;
+                tp.remaining_ticks = 0;
+            }
+            let attrs = occ.entity.attrs().clone();
+            let mut locks = Vec::new();
+            if let Some(tg) = &tl.spec.task_graph {
+                for lock in &tg.access_locks {
+                    if lock.closing_task == task_id {
+                        let target_open = occ
+                            .tasks
+                            .get(&lock.target_task)
+                            .is_some_and(|t| t.status != TaskStatus::Completed);
+                        if target_open {
+                            locks.push((lock.target_task.clone(), lock.on_violation.clone()));
+                        }
+                    }
+                }
+            }
+            (module, attrs, locks)
+        };
+
+        let mut routed_to_exc = false;
+        for (target_task, policy) in triggered_locks {
+            match policy {
+                ViolationPolicy::ForceStopAndFix => {}
+                ViolationPolicy::TeardownPenalty { penalty } => {
+                    let val = self.eval_for(block_id, module, &penalty, Some(&attrs));
+                    let pen_ticks = as_duration_ticks(&val).unwrap_or(0);
+                    if let Some(BlockBehavior::TaktLine(tl)) = self
+                        .blocks
+                        .get_mut(block_id.0 as usize)
+                        .map(|b| &mut b.behavior)
+                    {
+                        tl.constraint_violations += 1;
+                        if let Some(tp) = tl
+                            .slots
+                            .get_mut(station_idx)
+                            .and_then(|s| s.occupant.as_mut())
+                            .and_then(|o| o.tasks.get_mut(&target_task))
+                        {
+                            tp.teardown_penalty_ticks =
+                                tp.teardown_penalty_ticks.saturating_add(pen_ticks);
+                        }
+                    }
+                }
+                ViolationPolicy::RouteToException => {
+                    if let Some(BlockBehavior::TaktLine(tl)) = self
+                        .blocks
+                        .get_mut(block_id.0 as usize)
+                        .map(|b| &mut b.behavior)
+                    {
+                        tl.constraint_violations += 1;
+                        if let Some(occ) = tl
+                            .slots
+                            .get_mut(station_idx)
+                            .and_then(|s| s.occupant.take())
+                        {
+                            tl.exception_pending.push_back(occ.entity);
+                        }
+                    }
+                    routed_to_exc = true;
+                    break;
+                }
+            }
+        }
+
+        if routed_to_exc {
+            self.wake_queue.push_back(block_id);
+        }
+        routed_to_exc
+    }
+
+    fn handle_takt_task_complete(&mut self, block_id: BlockId, station_idx: usize, job_id: u64) {
+        let task_id = {
+            let Some(BlockBehavior::TaktLine(tl)) = self
+                .blocks
+                .get(block_id.0 as usize)
+                .map(|b| &b.behavior)
+            else {
+                return;
+            };
+            let Some(slot) = tl.slots.get(station_idx) else {
+                return;
+            };
+            if slot.active_job_id != job_id {
+                return;
+            }
+            slot.active_task_id.clone()
+        };
+
+        let Some(tid) = task_id else {
+            return;
+        };
+
+        let routed = self.takt_finish_task_and_check_locks(block_id, station_idx, &tid);
+        if !routed {
+            self.takt_start_next_task(block_id, station_idx);
+        }
+
+        let release_andon = self
+            .blocks
+            .get(block_id.0 as usize)
+            .is_some_and(|b| match &b.behavior {
+                BlockBehavior::TaktLine(tl) => {
+                    tl.andon_hold_since.is_some()
+                        && !tl.must_hold_for_andon()
+                        && !tl.must_hold_for_blocked_output()
+                }
+                _ => false,
+            });
+        if release_andon {
+            self.takt_execute_shift(block_id);
+        } else {
+            self.refresh_block_state(block_id);
+        }
+    }
+
+    fn handle_takt_pulse(&mut self, block_id: BlockId) {
+        let now = self.clock.now();
+        let action = {
+            let Some(BlockBehavior::TaktLine(tl)) = self
+                .blocks
+                .get_mut(block_id.0 as usize)
+                .map(|b| &mut b.behavior)
+            else {
+                return;
+            };
+            tl.pulse_event = None;
+            if tl.must_hold_for_andon() {
+                if tl.andon_hold_since.is_none() {
+                    tl.andon_hold_since = Some(now);
+                    tl.andon_stop_count += 1;
+                }
+                1
+            } else if tl.must_hold_for_blocked_output() {
+                if tl.blocked_hold_since.is_none() {
+                    tl.blocked_hold_since = Some(now);
+                }
+                2
+            } else {
+                0
+            }
+        };
+
+        if action == 0 {
+            self.takt_execute_shift(block_id);
+        } else {
+            self.refresh_block_state(block_id);
+        }
+    }
+
+    fn takt_execute_shift(&mut self, block_id: BlockId) {
+        let now = self.clock.now();
+        let mut cancel_events = Vec::new();
+        let (station_count, has_occupants, takt_time) = {
+            let Some(BlockBehavior::TaktLine(tl)) = self
+                .blocks
+                .get_mut(block_id.0 as usize)
+                .map(|b| &mut b.behavior)
+            else {
+                return;
+            };
+
+            if let Some(t0) = tl.andon_hold_since.take() {
+                tl.andon_stop_ticks = tl.andon_stop_ticks.saturating_add(now.0.saturating_sub(t0.0));
+            }
+            if let Some(t0) = tl.blocked_hold_since.take() {
+                tl.blocked_takt_ticks =
+                    tl.blocked_takt_ticks.saturating_add(now.0.saturating_sub(t0.0));
+            }
+            tl.takt_cycles += 1;
+
+            for (idx, slot) in tl.slots.iter_mut().enumerate() {
+                if let Some(seq) = slot.active_event.take() {
+                    cancel_events.push(seq);
+                }
+                let active_tid = slot.active_task_id.take();
+                let active_end = slot.active_task_ends_at.take();
+                if let Some(occ) = &mut slot.occupant {
+                    if let (Some(tid), Some(ends_at)) = (active_tid, active_end) {
+                        let rem = ends_at.0.saturating_sub(now.0);
+                        if let Some(tp) = occ.tasks.get_mut(&tid) {
+                            tp.remaining_ticks = rem;
+                            tp.status = if rem == 0 {
+                                TaskStatus::Completed
+                            } else {
+                                TaskStatus::Pending
+                            };
+                        }
+                    }
+                    let pushed_ticks: u64 = occ
+                        .tasks
+                        .values()
+                        .filter(|t| {
+                            t.assigned_station_idx == idx && t.status != TaskStatus::Completed
+                        })
+                        .map(|t| t.remaining_ticks)
+                        .sum();
+                    if pushed_ticks > 0 {
+                        tl.traveled_work_ticks =
+                            tl.traveled_work_ticks.saturating_add(pushed_ticks);
+                        if !occ.had_traveled_work {
+                            occ.had_traveled_work = true;
+                            tl.traveled_work_entities += 1;
+                        }
+                    }
+                }
+            }
+
+            let n = tl.slots.len();
+            if let Some(mut leaving) = tl.slots.get_mut(n - 1).and_then(|s| s.occupant.take()) {
+                if leaving.has_impossible_eol_task() {
+                    tl.constraint_violations += 1;
+                    tl.exception_pending.push_back(leaving.entity);
+                } else if leaving.has_open_tasks() && tl.spec.eol_rework.is_some() {
+                    leaving.entity.transition_phase(EntityPhase::Wait, now);
+                    tl.eol_waiting.push_back(leaving);
+                } else {
+                    tl.completed.push_back(leaving.entity);
+                }
+            }
+            for i in (1..n).rev() {
+                let prev = tl.slots.get_mut(i - 1).and_then(|s| s.occupant.take());
+                if let Some(slot) = tl.slots.get_mut(i) {
+                    slot.occupant = prev;
+                }
+            }
+
+            (n, tl.has_any_station_occupant(), tl.spec.takt_time)
+        };
+
+        for seq in cancel_events {
+            self.fel.cancel(seq);
+        }
+
+        for idx in 1..station_count {
+            self.takt_start_next_task(block_id, idx);
+        }
+
+        self.takt_try_start_eol(block_id);
+
+        if has_occupants {
+            let seq = self.fel.schedule(
+                Tick(now.0 + takt_time),
+                6,
+                SimEvent::TaktPulse { block: block_id },
+            );
+            if let Some(BlockBehavior::TaktLine(tl)) = self
+                .blocks
+                .get_mut(block_id.0 as usize)
+                .map(|b| &mut b.behavior)
+            {
+                tl.pulse_event = Some(seq);
+            }
+        }
+
+        self.refresh_block_state(block_id);
+        self.wake_queue.push_back(block_id);
+        self.notify_upstream_of(block_id);
+    }
+
+    fn takt_try_start_eol(&mut self, block_id: BlockId) {
+        let now = self.clock.now();
+        loop {
+            let next_job = {
+                let Some(BlockBehavior::TaktLine(tl)) = self
+                    .blocks
+                    .get_mut(block_id.0 as usize)
+                    .map(|b| &mut b.behavior)
+                else {
+                    return;
+                };
+                let cap = tl.spec.eol_rework.as_ref().map(|e| e.capacity).unwrap_or(0) as usize;
+                if tl.eol_in_flight.len() >= cap {
+                    None
+                } else if let Some(mut te) = tl.eol_waiting.pop_front() {
+                    let rework_ticks = te.total_open_rework_ticks();
+                    te.entity.transition_phase(EntityPhase::ValueAdd, now);
+                    let jid = tl.next_job_id;
+                    tl.next_job_id += 1;
+                    Some((jid, te.entity, rework_ticks))
+                } else {
+                    None
+                }
+            };
+
+            let Some((job_id, entity, rework_ticks)) = next_job else {
+                return;
+            };
+            let ends_at = Tick(now.0 + rework_ticks);
+            let seq = self.fel.schedule(
+                ends_at,
+                5,
+                SimEvent::TaktEolComplete {
+                    block: block_id,
+                    job_id,
+                },
+            );
+            if let Some(BlockBehavior::TaktLine(tl)) = self
+                .blocks
+                .get_mut(block_id.0 as usize)
+                .map(|b| &mut b.behavior)
+            {
+                tl.eol_in_flight.push(EolJob {
+                    job_id,
+                    entity,
+                    event_seq: seq,
+                    rework_ticks,
+                });
+            }
+        }
+    }
+
+    fn handle_takt_eol_complete(&mut self, block_id: BlockId, job_id: u64) {
+        let completed_any = {
+            let Some(BlockBehavior::TaktLine(tl)) = self
+                .blocks
+                .get_mut(block_id.0 as usize)
+                .map(|b| &mut b.behavior)
+            else {
+                return;
+            };
+            if let Some(pos) = tl.eol_in_flight.iter().position(|j| j.job_id == job_id) {
+                let job = tl.eol_in_flight.remove(pos);
+                let _ = job.event_seq;
+                tl.eol_rework_ticks = tl.eol_rework_ticks.saturating_add(job.rework_ticks);
+                tl.completed.push_back(job.entity);
+                true
+            } else {
+                false
+            }
+        };
+        if completed_any {
+            self.takt_try_start_eol(block_id);
+            self.refresh_block_state(block_id);
+            self.wake_queue.push_back(block_id);
+        }
     }
 
     fn refresh_block_state(&mut self, block_id: BlockId) {
