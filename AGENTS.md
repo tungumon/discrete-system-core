@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for local coding agents (Antigravity, Claude Code, Codex) working in `discrete-event-core`.
+Guidance for local coding agents (Antigravity, Claude Code, Codex) working in `discrete-system-core`.
 
 ## Quick Onboarding
 

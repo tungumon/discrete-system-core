@@ -2,7 +2,7 @@
 
 ## Context
 
-Greenfield repository (`discrete-event-core`). See `proposal.md` for motivation and scope, and `specs/*/spec.md` for behavioral contracts.
+Greenfield repository (`discrete-system-core`). See `proposal.md` for motivation and scope, and `specs/*/spec.md` for behavioral contracts.
 
 Key constraints shaping this design:
 - **Rust core, multi-language reach**: Rust owns simulation execution, validation, and KPI calculation; Python is the first host language via PyO3, with future bindings (TS, Go, C) sharing the exact same IR boundary.

@@ -1,5 +1,5 @@
 //! Formal requirements verification, multi-seed Monte Carlo evaluation, bottleneck attribution,
-//! and side-by-side scenario comparison for `discrete-event-core`.
+//! and side-by-side scenario comparison for `discrete-system-core`.
 
 #![deny(missing_docs)]
 #![deny(clippy::unwrap_used, clippy::expect_used)]

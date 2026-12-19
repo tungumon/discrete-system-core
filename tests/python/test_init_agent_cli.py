@@ -35,7 +35,7 @@ def test_init_agent_installs_skills_and_prints_mcp_config(tmp_path: Path, capsys
     snippet = out[start:end] if end != -1 else out[start:]
     parsed = json.loads(snippet)
     assert "mcpServers" in parsed
-    assert "discrete-event-core" in parsed["mcpServers"]
+    assert "discrete-system-core" in parsed["mcpServers"]
 
 
 def test_init_agent_link_mode_creates_symlinks(tmp_path: Path):

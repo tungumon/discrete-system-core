@@ -3,7 +3,7 @@ name = "des-ir"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Language-agnostic ModelIR, Expression AST, VizBundle, and JSON Schema contracts for discrete-event-core"
+description = "Language-agnostic ModelIR, Expression AST, VizBundle, and JSON Schema contracts for discrete-system-core"
 
 [dependencies]
 serde.workspace = true

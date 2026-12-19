@@ -3,7 +3,7 @@ name = "des-validator"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Three-stage static and incremental logical validator for discrete-event-core ModelIR"
+description = "Three-stage static and incremental logical validator for discrete-system-core ModelIR"
 
 [dependencies]
 des-ir.workspace = true

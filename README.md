@@ -1,4 +1,4 @@
-# discrete-event-core
+# discrete-system-core
 
 Open-source (**MIT License**), agent-friendly discrete-event simulation (DES) framework featuring a zero-polling Rust kernel, language-agnostic `ModelIR` JSON + compiled Expression AST, opinionated composition-only Python SDK, manufacturing domain library, Level 2 post-run replay viewer, portable cross-agent skills, and a local stdio MCP server.
 

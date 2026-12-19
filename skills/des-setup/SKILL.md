@@ -1,9 +1,9 @@
 ---
 name: des-setup
-description: Bootstrap and verify a local discrete-event-core environment across Antigravity, Claude Code, and Codex, including Rust/Python toolchains, des-mcp stdio server configuration, and an end-to-end smoke test.
+description: Bootstrap and verify a local discrete-system-core environment across Antigravity, Claude Code, and Codex, including Rust/Python toolchains, des-mcp stdio server configuration, and an end-to-end smoke test.
 ---
 
-# discrete-event-core Local Setup
+# discrete-system-core Local Setup
 
 Use this skill on a fresh clone to verify toolchains, build `des_framework`, optionally install `des-mcp`, and run a smoke test.
 

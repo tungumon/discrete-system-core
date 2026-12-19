@@ -3,7 +3,7 @@ name: des-author
 description: Author valid, composition-only discrete-event simulations using des_framework, des_manufacturing, the compiled Expression DSL, ModelIR JSON, des-validator, and VizBundle export.
 ---
 
-# discrete-event-core Authoring Guide
+# discrete-system-core Authoring Guide
 
 Follow these opinionated rules when creating or modifying simulations. You do **not** need to inspect Rust kernel source files.
 

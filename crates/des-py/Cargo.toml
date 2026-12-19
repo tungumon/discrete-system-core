@@ -3,7 +3,7 @@ name = "des-py"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "PyO3 bridge exposing discrete-event-core validation, simulation, observability, and VizBundle export to Python"
+description = "PyO3 bridge exposing discrete-system-core validation, simulation, observability, and VizBundle export to Python"
 
 [lib]
 name = "des_py"

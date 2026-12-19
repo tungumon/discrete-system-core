@@ -1,6 +1,6 @@
 # Visualization & `VizBundle` Reference
 
-`discrete-event-core` separates simulation execution from visualization. Headless runs export a self-contained, versioned **Level 2** replay file (`.desviz.json`), and `viz-viewer/` is a separately deployable static web application that renders any compatible bundle with zero runtime dependency on Rust or Python.
+`discrete-system-core` separates simulation execution from visualization. Headless runs export a self-contained, versioned **Level 2** replay file (`.desviz.json`), and `viz-viewer/` is a separately deployable static web application that renders any compatible bundle with zero runtime dependency on Rust or Python.
 
 ## 1. Schema Contract
 
