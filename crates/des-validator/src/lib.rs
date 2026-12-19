@@ -1,6 +1,7 @@
 //! Three-stage static and incremental logical validator for `ModelIR`.
 
 #![deny(missing_docs)]
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub mod diagnostic;
 mod incremental;

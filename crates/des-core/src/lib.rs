@@ -1,6 +1,7 @@
 //! Encapsulated, zero-polling Rust discrete-event simulation engine.
 
 #![deny(missing_docs)]
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub(crate) mod arena;
 pub mod availability;

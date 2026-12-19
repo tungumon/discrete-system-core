@@ -5,9 +5,14 @@ import { validateBundle } from "../engine/replayEngine";
 interface BundleLoaderProps {
   onLoad: (bundle: VizBundle) => void;
   currentName?: string;
+  externalError?: string | null;
 }
 
-export const BundleLoader: React.FC<BundleLoaderProps> = ({ onLoad, currentName }) => {
+export const BundleLoader: React.FC<BundleLoaderProps> = ({
+  onLoad,
+  currentName,
+  externalError = null,
+}) => {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -44,6 +49,8 @@ export const BundleLoader: React.FC<BundleLoaderProps> = ({ onLoad, currentName 
     }
   };
 
+  const displayError = error ?? externalError;
+
   return (
     <header className="loader-bar">
       <div className="brand">
@@ -68,9 +75,9 @@ export const BundleLoader: React.FC<BundleLoaderProps> = ({ onLoad, currentName 
           </button>
         </form>
       </div>
-      {error && (
+      {displayError && (
         <div role="alert" className="error-banner">
-          {error}
+          {displayError}
         </div>
       )}
     </header>

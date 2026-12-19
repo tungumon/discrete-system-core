@@ -371,7 +371,18 @@ impl Simulation {
     /// Validates, compiles, and initializes a new simulation from `model` and `seed`.
     pub fn from_model(model: &ModelIR, seed: u64) -> Result<Self, ValidationReport> {
         let compiled = compile_model(model)?;
-        let clock = SimClock::new(model.calendar_anchor.as_ref()).expect("validated anchor");
+        let clock = match SimClock::new(model.calendar_anchor.as_ref()) {
+            Ok(c) => c,
+            Err(msg) => {
+                let mut report = ValidationReport::new();
+                report.push(Diagnostic::new(
+                    des_validator::DiagnosticCode::InvalidCalendarTimestamp,
+                    "calendar_anchor.start_utc",
+                    msg.to_string(),
+                ));
+                return Err(report);
+            }
+        };
         let vars = compiled.vars;
         let pool_name_map = compiled.pool_name_map;
         let schedule_name_map = compiled.schedule_name_map;
@@ -559,7 +570,15 @@ impl Simulation {
                     units,
                     priority,
                 } => {
-                    let pool_id = pool_name_map[&(cb.module, pool.clone())];
+                    let Some(&pool_id) = pool_name_map.get(&(cb.module, pool.clone())) else {
+                        let mut report = ValidationReport::new();
+                        report.push(Diagnostic::new(
+                            des_validator::DiagnosticCode::UnknownResourcePool,
+                            &cb.path,
+                            format!("Unknown resource pool '{pool}'"),
+                        ));
+                        return Err(report);
+                    };
                     BlockBehavior::Seize(SeizeState {
                         pool: pool_id,
                         units: *units,
@@ -569,14 +588,22 @@ impl Simulation {
                     })
                 }
                 BlockKind::Release { pool, units } => {
-                    let pool_id = pool_name_map[&(cb.module, pool.clone())];
+                    let Some(&pool_id) = pool_name_map.get(&(cb.module, pool.clone())) else {
+                        let mut report = ValidationReport::new();
+                        report.push(Diagnostic::new(
+                            des_validator::DiagnosticCode::UnknownResourcePool,
+                            &cb.path,
+                            format!("Unknown resource pool '{pool}'"),
+                        ));
+                        return Err(report);
+                    };
                     BlockBehavior::Release(ReleaseState {
                         pool: pool_id,
                         units: *units,
                         pending: None,
                     })
                 }
-                BlockKind::Composite { .. } => unreachable!("composites flattened by compiler"),
+                BlockKind::Composite { .. } => continue,
             };
 
             let mut runtime = BlockRuntime {
@@ -1728,7 +1755,9 @@ impl Simulation {
     fn handle_source_arrival(&mut self, block_id: BlockId) {
         let now = self.clock.now();
         let (batch_size, entity_type, initial_attrs, interarrival, max_entities, emitted, module, enabled) = {
-            let b = self.blocks.get_mut(block_id.0 as usize).expect("source block");
+            let Some(b) = self.blocks.get_mut(block_id.0 as usize) else {
+                return;
+            };
             let BlockBehavior::Source(s) = &mut b.behavior else {
                 return;
             };
@@ -1760,7 +1789,11 @@ impl Simulation {
             let eid = EntityId(self.next_entity_id);
             self.next_entity_id += 1;
             let mut entity = Entity::new(eid, &entity_type, attrs, now);
-            let hooks = self.blocks.get(block_id.0 as usize).unwrap().hooks.on_enter.clone();
+            let hooks = self
+                .blocks
+                .get(block_id.0 as usize)
+                .map(|b| b.hooks.on_enter.clone())
+                .unwrap_or_default();
             self.apply_effects(block_id, module, &hooks, Some(&mut entity));
             let created_info = (entity.id().0, entity.entity_type().to_string());
             let mut block_path = String::new();
@@ -1806,7 +1839,9 @@ impl Simulation {
     fn handle_process_complete(&mut self, block_id: BlockId, job_id: u64) {
         let now = self.clock.now();
         let (module, hooks, mut entity, still_busy, fired_cycles, finished_deferred) = {
-            let b = self.blocks.get_mut(block_id.0 as usize).expect("processor");
+            let Some(b) = self.blocks.get_mut(block_id.0 as usize) else {
+                return;
+            };
             let BlockBehavior::Processor(p) = &mut b.behavior else {
                 return;
             };
@@ -1969,7 +2004,9 @@ impl Simulation {
                 block_occupancy: &block_occ,
                 block_states: &block_st,
             };
-            let b = self.blocks.get_mut(from_id.0 as usize).unwrap();
+            let Some(b) = self.blocks.get_mut(from_id.0 as usize) else {
+                return false;
+            };
             let rstate = b.routing_state.entry(out_port).or_default();
             let rng = self.rng.stream_for(from_id);
             select_route_with_ctx(&policy, &candidates, rstate, Some(&entity_peek), Some(&ctx), rng)
@@ -1979,10 +2016,14 @@ impl Simulation {
             return false;
         };
         let to_port = targets[edge_idx].1;
-        let to_id = self.ports.owner(to_port).expect("target owner");
+        let Some(to_id) = self.ports.owner(to_port) else {
+            return false;
+        };
 
         let (mut entity, exit_hooks) = {
-            let b = self.blocks.get_mut(from_id.0 as usize).unwrap();
+            let Some(b) = self.blocks.get_mut(from_id.0 as usize) else {
+                return false;
+            };
             let e = match &mut b.behavior {
                 BlockBehavior::Source(s) => s.pending.pop_front(),
                 BlockBehavior::Queue(q) => pop_queue_front(q),
@@ -2120,7 +2161,9 @@ impl Simulation {
         let port_name = self.ports.name(to_port).unwrap_or("").to_string();
         entity.mark_block_entry(now);
         let (module, hooks) = {
-            let b = self.blocks.get_mut(to_id.0 as usize).expect("target block");
+            let Some(b) = self.blocks.get_mut(to_id.0 as usize) else {
+                return;
+            };
             b.stats.record_entry();
             (b.module, b.hooks.on_enter.clone())
         };
@@ -2131,8 +2174,7 @@ impl Simulation {
         let mut exited_entity: Option<(u64, String)> = None;
         let mut seized_pool: Option<PoolId> = None;
 
-        {
-            let b = self.blocks.get_mut(to_id.0 as usize).unwrap();
+        if let Some(b) = self.blocks.get_mut(to_id.0 as usize) {
             let primary_out = b.primary_output();
             let out_ports = b.output_ports.clone();
             match &mut b.behavior {
@@ -2692,10 +2734,25 @@ impl Simulation {
         }
         let mut changed = false;
         for redge in &resolved {
-            let fb = self.block_by_path[&redge.from_block];
-            let tb = self.block_by_path[&redge.to_block];
-            let fp = self.blocks.get(fb.0 as usize).unwrap().output_ports[&redge.from_port];
-            let tp = self.blocks.get(tb.0 as usize).unwrap().input_ports[&redge.to_port];
+            let (Some(&fb), Some(&tb)) = (
+                self.block_by_path.get(&redge.from_block),
+                self.block_by_path.get(&redge.to_block),
+            ) else {
+                continue;
+            };
+            let fp = self
+                .blocks
+                .get(fb.0 as usize)
+                .and_then(|b| b.output_ports.get(&redge.from_port))
+                .copied();
+            let tp = self
+                .blocks
+                .get(tb.0 as usize)
+                .and_then(|b| b.input_ports.get(&redge.to_port))
+                .copied();
+            let (Some(fp), Some(tp)) = (fp, tp) else {
+                continue;
+            };
             self.ports.connect(fp, tp, true);
             if let Some(viz) = self.viz_recorder.as_mut() {
                 let tick = self.clock.now().0;

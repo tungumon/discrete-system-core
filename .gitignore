@@ -5,5 +5,7 @@
 .pytest_cache
 viz-viewer/node_modules
 viz-viewer/dist
+viz-viewer/coverage
+.coverage
 *.so
 *.pyd

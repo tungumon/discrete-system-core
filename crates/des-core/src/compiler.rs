@@ -274,7 +274,9 @@ fn expand_scope(
         let qid = qualify(&block.id);
         match &block.kind {
             BlockKind::Composite { blueprint } => {
-                let bp = &env.model.blueprints[blueprint];
+                let Some(bp) = env.model.blueprints.get(blueprint) else {
+                    continue;
+                };
                 let child_mod = env
                     .module_tree
                     .add_module(module, qid.clone(), blueprint.clone());

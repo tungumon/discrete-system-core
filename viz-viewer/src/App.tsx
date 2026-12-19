@@ -12,6 +12,7 @@ interface AppProps {
 
 export const App: React.FC<AppProps> = ({ initialBundle = null }) => {
   const [bundle, setBundle] = useState<VizBundle | null>(initialBundle);
+  const [urlError, setUrlError] = useState<string | null>(null);
   const [currentTick, setCurrentTick] = useState(initialBundle?.scope.start_tick ?? 0);
   const [currentModule, setCurrentModule] = useState("root");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -22,9 +23,10 @@ export const App: React.FC<AppProps> = ({ initialBundle = null }) => {
     const params = new URLSearchParams(window.location.search);
     const url = params.get("bundle");
     if (!url) return;
+    setUrlError(null);
     fetch(url)
       .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
         return res.json();
       })
       .then((data) => {
@@ -33,12 +35,13 @@ export const App: React.FC<AppProps> = ({ initialBundle = null }) => {
         setCurrentTick(valid.scope.start_tick);
         setCurrentModule("root");
       })
-      .catch(() => {
-        // Error surfaced cleanly via manual loader when needed.
+      .catch((err) => {
+        setUrlError(err instanceof Error ? err.message : String(err));
       });
   }, [bundle]);
 
   const handleLoad = (next: VizBundle) => {
+    setUrlError(null);
     setBundle(next);
     setCurrentTick(next.scope.start_tick);
     setCurrentModule("root");
@@ -53,7 +56,7 @@ export const App: React.FC<AppProps> = ({ initialBundle = null }) => {
 
   return (
     <div className="app-shell">
-      <BundleLoader onLoad={handleLoad} currentName={bundle?.model_name} />
+      <BundleLoader onLoad={handleLoad} currentName={bundle?.model_name} externalError={urlError} />
       {!bundle || !replayState ? (
         <main className="empty-state">
           <h1>Level 2 Replay Viewer</h1>

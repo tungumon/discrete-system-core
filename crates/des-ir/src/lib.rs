@@ -1,6 +1,7 @@
 //! Language-agnostic ModelIR, Expression AST, KPI snapshots, VizBundle, and JSON Schema contracts.
 
 #![deny(missing_docs)]
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub mod availability;
 pub mod expr;

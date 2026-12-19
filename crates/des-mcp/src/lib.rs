@@ -1,6 +1,7 @@
 //! Local stdio JSON-RPC 2.0 MCP server exposing `des-ir`, `des-validator`, and `des-core` tools.
 
 #![deny(missing_docs)]
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
 use std::io::{self, BufRead, Write};
@@ -151,7 +152,7 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                 "node": probe_cmd("node", &["--version"]),
                 "npm": probe_cmd("npm", &["--version"])
             });
-            Ok(text_content(serde_json::to_string_pretty(&report).unwrap(), false))
+            Ok(text_content(serialize_pretty(&report)?, false))
         }
         "des_get_schema" => {
             let kind = args
@@ -187,7 +188,7 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                 ],
                 "path_separator": "/"
             });
-            Ok(text_content(serde_json::to_string_pretty(&catalog).unwrap(), false))
+            Ok(text_content(serialize_pretty(&catalog)?, false))
         }
         "des_validate_model" => {
             let model_val = args
@@ -204,7 +205,7 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                 "warning_count": report.warning_count(),
                 "diagnostics": report.diagnostics
             });
-            Ok(text_content(serde_json::to_string_pretty(&out).unwrap(), false))
+            Ok(text_content(serialize_pretty(&out)?, false))
         }
         "des_run_simulation" => {
             let model_val = args
@@ -222,10 +223,7 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
             let mut sim = match Simulation::from_model(&model, seed) {
                 Ok(s) => s,
                 Err(report) => {
-                    return Ok(text_content(
-                        serde_json::to_string_pretty(&report).unwrap(),
-                        true,
-                    ));
+                    return Ok(text_content(serialize_pretty(&report)?, true));
                 }
             };
             let viz_output_path = args.get("viz_output_path").and_then(Value::as_str);
@@ -253,8 +251,7 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                     if let Some(parent) = path.parent() {
                         let _ = fs::create_dir_all(parent);
                     }
-                    let encoded = serde_json::to_string_pretty(&bundle)
-                        .map_err(|e| (-32603, format!("Failed to serialize VizBundle: {e}")))?;
+                    let encoded = serialize_pretty(&bundle)?;
                     fs::write(path, encoded)
                         .map_err(|e| (-32603, format!("Failed to write VizBundle to {path_str}: {e}")))?;
                     written_viz = Some(path_str.to_string());
@@ -267,10 +264,15 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                 "rejected_commands": sim.rejected_commands(),
                 "viz_output_path": written_viz
             });
-            Ok(text_content(serde_json::to_string_pretty(&out).unwrap(), false))
+            Ok(text_content(serialize_pretty(&out)?, false))
         }
         other => Err((-32601, format!("Unknown tool: {other}"))),
     }
+}
+
+fn serialize_pretty<T: serde::Serialize>(value: &T) -> Result<String, (i32, String)> {
+    serde_json::to_string_pretty(value)
+        .map_err(|e| (-32603, format!("Serialization failed: {e}")))
 }
 
 fn probe_cmd(bin: &str, args: &[&str]) -> Value {

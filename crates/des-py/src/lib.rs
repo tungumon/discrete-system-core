@@ -1,6 +1,7 @@
 //! PyO3 bindings exposing `discrete-event-core` validation, simulation, observability, and schemas to Python.
 
 #![deny(missing_docs)]
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use des_core::command::RuntimeCommand;
 use des_core::observability::TraceFilter;
