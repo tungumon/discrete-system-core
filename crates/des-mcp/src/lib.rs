@@ -264,6 +264,20 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                     { "name": "PriorityTriage", "composition": "Queue(priority) -> conditional RoutingPolicy -> tiered Processor lanes", "summary": "Routes urgent/SLA-sensitive work items ahead of standard items." },
                     { "name": "BatchProcessing", "composition": "Combiner(batch_size) -> Processor -> Splitter", "summary": "Accumulates N items into a batch before processing and unpacking." }
                 ],
+                "software_library": [
+                    { "name": "AppService", "package": "des_software", "ports": ["in", "out", "timeout?", "exception?"], "summary": "Stateless microservice with concurrency, latency, optional thread pool, and request timeout." },
+                    { "name": "LoadBalancer", "package": "des_software", "ports": ["in", "out", "timeout?"], "summary": "L4/L7 load balancer routing across N backend instances." },
+                    { "name": "ApiGateway", "package": "des_software", "ports": ["in", "out", "call_<branch>*", "resp_<branch>*", "timeout?"], "summary": "Ingress gateway with optional queue timeout and attribute-preserving scatter-gather RPC fan-out/join." },
+                    { "name": "RateLimiter", "package": "des_software", "ports": ["in", "accepted", "rejected?"], "summary": "Admission control shedding excess load to HTTP 429 rejected port." },
+                    { "name": "CircuitBreaker", "package": "des_software", "ports": ["in", "out", "open_fallback?"], "summary": "Fast-fails requests to open_fallback once consecutive failures reach threshold." },
+                    { "name": "CacheLayer", "package": "des_software", "ports": ["in", "hit", "miss?"], "summary": "Cache-aside (Redis/CDN) routing hits vs misses." },
+                    { "name": "Database", "package": "des_software", "ports": ["in", "out", "timeout?"], "summary": "Database server with encapsulated connection pool and query concurrency." },
+                    { "name": "ReplicatedDatabase", "package": "des_software", "ports": ["in", "out"], "summary": "Primary + R read-replica database splitting writes from reads." },
+                    { "name": "MessageBroker", "package": "des_software", "ports": ["in", "out", "dlq?", "timeout?"], "summary": "Async broker with consumer group, bounded retries, and Dead-Letter Queue." },
+                    { "name": "StreamProcessor", "package": "des_software", "ports": ["in", "out", "timeout?"], "summary": "Micro-batching stream pipeline preserving event attributes losslessly." },
+                    { "name": "GpuCluster", "package": "des_software", "ports": ["in", "out", "timeout?"], "summary": "Multi-GPU serving cluster with encapsulated KV-cache pool and GPU replicas." },
+                    { "name": "LlmInferenceEngine", "package": "des_software", "ports": ["in", "out", "timeout?"], "summary": "Two-phase LLM inference engine (Prefill/TTFT -> KV-Cache -> Decode/TPOT) with optional prefix cache." }
+                ],
                 "path_separator": "/"
             });
             Ok(text_content(serialize_pretty(&catalog)?, false))

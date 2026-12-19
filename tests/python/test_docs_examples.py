@@ -14,6 +14,7 @@ DOC_FILES = [
     ROOT / "docs" / "quickstart.md",
     ROOT / "docs" / "reference" / "primitives-and-dsl.md",
     ROOT / "docs" / "cookbook" / "manufacturing-and-logistics.md",
+    ROOT / "docs" / "cookbook" / "software-and-llm-systems.md",
 ]
 FENCE_RE = re.compile(r"```(?P<lang>python|json)\n(?P<code>.*?)```", re.DOTALL)
 

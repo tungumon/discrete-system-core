@@ -98,6 +98,11 @@ fn stdio_mcp_exposes_all_tools_validates_and_runs_models() {
     let blocks_text = blocks_res["result"]["content"][0]["text"].as_str().unwrap();
     assert!(blocks_text.contains("combiner"));
     assert!(blocks_text.contains("Workstation"));
+    assert!(blocks_text.contains("software_library"));
+    assert!(blocks_text.contains("ApiGateway"));
+    assert!(blocks_text.contains("StreamProcessor"));
+    assert!(blocks_text.contains("GpuCluster"));
+    assert!(blocks_text.contains("LlmInferenceEngine"));
 
     // Invalid model with dangling required port -> DES-E105.
     let bad_model = json!({
