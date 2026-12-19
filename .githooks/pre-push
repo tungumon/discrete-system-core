@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "==> [pre-push] Running cargo clippy..."
+cargo clippy --workspace --all-targets -- -D warnings
+
+echo "==> [pre-push] Running workspace tests..."
+cargo test --workspace
+
+echo "==> [pre-push] Running end-to-end system verification examples..."
+cargo test -p des-verify --test e2e_systems -- --nocapture
+
+if [ -d "viz-viewer/node_modules" ]; then
+  echo "==> [pre-push] Running viz-viewer tests and build..."
+  (cd viz-viewer && npm test && npm run build)
+elif command -v npm >/dev/null 2>&1 && [ -f "viz-viewer/package.json" ]; then
+  echo "==> [pre-push] viz-viewer/node_modules not found; skipping viz-viewer checks (run 'npm ci' in viz-viewer/ to enable)."
+fi
+
+echo "==> [pre-push] All checks passed!"
