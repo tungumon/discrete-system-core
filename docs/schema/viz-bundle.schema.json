@@ -1,0 +1,1051 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VizBundle",
+  "description": "Self-contained post-run Level 2 visualization replay bundle.",
+  "type": "object",
+  "required": [
+    "end_tick",
+    "events",
+    "keyframes",
+    "kpi_series",
+    "model_name",
+    "module_tree",
+    "schema_version",
+    "scope",
+    "topology"
+  ],
+  "properties": {
+    "calendar_anchor": {
+      "description": "Optional wall-clock calendar anchor.",
+      "default": null,
+      "anyOf": [
+        {
+          "$ref": "#/definitions/CalendarAnchor"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "end_tick": {
+      "description": "Final simulation tick of the run.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0.0
+    },
+    "events": {
+      "description": "Compact replay event deltas sorted by tick and emission order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/VizEventDelta"
+      }
+    },
+    "keyframes": {
+      "description": "Periodic keyframe checkpoints sorted by tick.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/VizKeyframe"
+      }
+    },
+    "kpi_series": {
+      "description": "Full-run KPI trend time-series.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/KpiTimePoint"
+      }
+    },
+    "model_name": {
+      "description": "Source model name.",
+      "type": "string"
+    },
+    "module_tree": {
+      "description": "Hierarchical composite module tree.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ModuleNode"
+      }
+    },
+    "schema_version": {
+      "description": "Schema version matching [`VIZ_SCHEMA_VERSION`].",
+      "type": "string"
+    },
+    "scope": {
+      "description": "Scoped recording parameters.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/VizScopeMeta"
+        }
+      ]
+    },
+    "topology": {
+      "description": "Static topology metadata.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/VizTopology"
+        }
+      ]
+    }
+  },
+  "definitions": {
+    "BlockStateKind": {
+      "description": "Canonical operational state tracked by blocks for guards, stats, and visualization.",
+      "oneOf": [
+        {
+          "description": "Available and ready with no active work.",
+          "type": "string",
+          "enum": [
+            "idle"
+          ]
+        },
+        {
+          "description": "Actively processing or holding entities.",
+          "type": "string",
+          "enum": [
+            "busy"
+          ]
+        },
+        {
+          "description": "Holding a completed entity waiting for downstream acceptance.",
+          "type": "string",
+          "enum": [
+            "blocked"
+          ]
+        },
+        {
+          "description": "Waiting for an upstream entity or required resource unit.",
+          "type": "string",
+          "enum": [
+            "starved"
+          ]
+        },
+        {
+          "description": "Unavailable due to a breakdown/failure awaiting or undergoing repair.",
+          "type": "string",
+          "enum": [
+            "down"
+          ]
+        },
+        {
+          "description": "Unavailable due to a scheduled shift end, break, or vacation blackout.",
+          "type": "string",
+          "enum": [
+            "off_shift"
+          ]
+        },
+        {
+          "description": "Explicitly disabled via model configuration or runtime command.",
+          "type": "string",
+          "enum": [
+            "disabled"
+          ]
+        }
+      ]
+    },
+    "CalendarAnchor": {
+      "description": "Optional wall-clock anchor mapping integer ticks to UTC calendar dates and times.",
+      "type": "object",
+      "required": [
+        "start_utc",
+        "tick_unit"
+      ],
+      "properties": {
+        "start_utc": {
+          "description": "RFC 3339 UTC timestamp corresponding to tick `0` (for example, `2026-01-05T08:00:00Z`).",
+          "type": "string"
+        },
+        "tick_unit": {
+          "description": "Physical time unit represented by each integer tick.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TickUnit"
+            }
+          ]
+        }
+      }
+    },
+    "EdgeSpec": {
+      "description": "Directed edge connecting an output port to an input port.",
+      "type": "object",
+      "required": [
+        "from_block",
+        "from_port",
+        "to_block",
+        "to_port"
+      ],
+      "properties": {
+        "active": {
+          "description": "Initial active flag; inactive edges can be activated later via `Connect`.",
+          "default": true,
+          "type": "boolean"
+        },
+        "from_block": {
+          "description": "Upstream block ID within the owning scope.",
+          "type": "string"
+        },
+        "from_port": {
+          "description": "Upstream output port name.",
+          "type": "string"
+        },
+        "to_block": {
+          "description": "Downstream block ID within the owning scope.",
+          "type": "string"
+        },
+        "to_port": {
+          "description": "Downstream input port name.",
+          "type": "string"
+        }
+      }
+    },
+    "KpiTimePoint": {
+      "description": "Full-run KPI trend sample retained even when detailed event recording is scoped.",
+      "type": "object",
+      "required": [
+        "avg_effective_efficiency",
+        "avg_oee",
+        "block_utilization",
+        "throughput_per_tick",
+        "tick",
+        "total_wip"
+      ],
+      "properties": {
+        "avg_effective_efficiency": {
+          "description": "Mean effective efficiency across blocks at `tick`.",
+          "type": "number",
+          "format": "double"
+        },
+        "avg_latency": {
+          "description": "Mean latency across blocks with completed exits at `tick`.",
+          "default": null,
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "avg_oee": {
+          "description": "Mean OEE across blocks at `tick`.",
+          "type": "number",
+          "format": "double"
+        },
+        "block_utilization": {
+          "description": "Per-block utilization snapshot at `tick`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "throughput_per_tick": {
+          "description": "Aggregate exit throughput per tick.",
+          "type": "number",
+          "format": "double"
+        },
+        "tick": {
+          "description": "Sample tick.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "total_wip": {
+          "description": "Total live WIP across all blocks.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        }
+      }
+    },
+    "LayoutHint": {
+      "description": "Optional 2D layout coordinates consumed by Level 2 schematic visualization viewers.",
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "description": "Horizontal schematic coordinate.",
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "description": "Vertical schematic coordinate.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "ModuleNode": {
+      "description": "Hierarchical composite module node enabling viewer drill-down and breadcrumbs.",
+      "type": "object",
+      "required": [
+        "blueprint",
+        "child_modules",
+        "direct_blocks",
+        "path"
+      ],
+      "properties": {
+        "blueprint": {
+          "description": "Blueprint name or `\"root\"`.",
+          "type": "string"
+        },
+        "child_modules": {
+          "description": "Direct child module paths.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "direct_blocks": {
+          "description": "Direct primitive block paths owned by this module.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "parent": {
+          "description": "Parent module path (`None` for `\"root\"`).",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "Canonical slash-delimited module path (`\"root\"` for root).",
+          "type": "string"
+        }
+      }
+    },
+    "TickUnit": {
+      "description": "Physical duration represented by a single integer simulation tick.",
+      "oneOf": [
+        {
+          "description": "One microsecond per tick.",
+          "type": "string",
+          "enum": [
+            "microsecond"
+          ]
+        },
+        {
+          "description": "One millisecond per tick.",
+          "type": "string",
+          "enum": [
+            "millisecond"
+          ]
+        },
+        {
+          "description": "One second per tick.",
+          "type": "string",
+          "enum": [
+            "second"
+          ]
+        },
+        {
+          "description": "One minute per tick.",
+          "type": "string",
+          "enum": [
+            "minute"
+          ]
+        },
+        {
+          "description": "One hour per tick.",
+          "type": "string",
+          "enum": [
+            "hour"
+          ]
+        }
+      ]
+    },
+    "VizBlockSnapshot": {
+      "description": "Point-in-time snapshot of a block stored inside a [`VizKeyframe`].",
+      "type": "object",
+      "required": [
+        "availability",
+        "blocked_ratio",
+        "down_ratio",
+        "effective_efficiency",
+        "entries",
+        "exits",
+        "occupancy",
+        "oee",
+        "path",
+        "starved_ratio",
+        "state",
+        "utilization"
+      ],
+      "properties": {
+        "availability": {
+          "description": "Availability ratio (`(scheduled - down) / scheduled`).",
+          "type": "number",
+          "format": "double"
+        },
+        "blocked_ratio": {
+          "description": "Cumulative blocked ratio.",
+          "type": "number",
+          "format": "double"
+        },
+        "capacity": {
+          "description": "Current configured capacity, if bounded.",
+          "default": null,
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "down_ratio": {
+          "description": "Cumulative down ratio.",
+          "type": "number",
+          "format": "double"
+        },
+        "effective_efficiency": {
+          "description": "Effective efficiency excluding off-shift and disabled ticks.",
+          "type": "number",
+          "format": "double"
+        },
+        "entries": {
+          "description": "Cumulative entries since stats start/reset.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "exits": {
+          "description": "Cumulative exits since stats start/reset.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "latency_avg": {
+          "description": "Mean block sojourn latency in ticks, if any exits completed.",
+          "default": null,
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "occupancy": {
+          "description": "Current entity occupancy.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "oee": {
+          "description": "Overall Equipment Effectiveness (`availability * effective_efficiency * yield_rate`).",
+          "type": "number",
+          "format": "double"
+        },
+        "path": {
+          "description": "Block path.",
+          "type": "string"
+        },
+        "starved_ratio": {
+          "description": "Cumulative starved ratio.",
+          "type": "number",
+          "format": "double"
+        },
+        "state": {
+          "description": "Operational state at the keyframe tick.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BlockStateKind"
+            }
+          ]
+        },
+        "utilization": {
+          "description": "Cumulative utilization ratio (`busy / elapsed`).",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "VizEntitySummary": {
+      "description": "Minimal live entity summary captured in keyframes for random-access seeking.",
+      "type": "object",
+      "required": [
+        "block",
+        "entity_id",
+        "entity_type"
+      ],
+      "properties": {
+        "block": {
+          "description": "Block path currently holding the entity.",
+          "type": "string"
+        },
+        "entity_id": {
+          "description": "Opaque entity integer identifier.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "entity_type": {
+          "description": "Entity type name.",
+          "type": "string"
+        }
+      }
+    },
+    "VizEventDelta": {
+      "description": "Compact replay event delta applied sequentially from the nearest preceding keyframe.",
+      "oneOf": [
+        {
+          "description": "Entity created at a `Source` block.",
+          "type": "object",
+          "required": [
+            "block",
+            "entity_id",
+            "entity_type",
+            "kind",
+            "tick"
+          ],
+          "properties": {
+            "block": {
+              "description": "Owning source block path.",
+              "type": "string"
+            },
+            "entity_id": {
+              "description": "Entity identifier.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "entity_type": {
+              "description": "Entity type name.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "entity_created"
+              ]
+            },
+            "tick": {
+              "description": "Event tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Entity transferred across a directed edge.",
+          "type": "object",
+          "required": [
+            "entity_id",
+            "entity_type",
+            "from_block",
+            "from_port",
+            "kind",
+            "tick",
+            "to_block",
+            "to_port"
+          ],
+          "properties": {
+            "entity_id": {
+              "description": "Entity identifier.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "entity_type": {
+              "description": "Entity type name.",
+              "type": "string"
+            },
+            "from_block": {
+              "description": "Upstream block path.",
+              "type": "string"
+            },
+            "from_port": {
+              "description": "Upstream port name.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "entity_transfer"
+              ]
+            },
+            "tick": {
+              "description": "Event tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "to_block": {
+              "description": "Downstream block path.",
+              "type": "string"
+            },
+            "to_port": {
+              "description": "Downstream port name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Entity exited the system at a `Sink`.",
+          "type": "object",
+          "required": [
+            "block",
+            "entity_id",
+            "kind",
+            "tick"
+          ],
+          "properties": {
+            "block": {
+              "description": "Terminal sink block path.",
+              "type": "string"
+            },
+            "entity_id": {
+              "description": "Entity identifier.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "entity_exited"
+              ]
+            },
+            "tick": {
+              "description": "Event tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Operational state or occupancy changed on a block.",
+          "type": "object",
+          "required": [
+            "block",
+            "kind",
+            "occupancy",
+            "state",
+            "tick"
+          ],
+          "properties": {
+            "block": {
+              "description": "Block path.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "state_changed"
+              ]
+            },
+            "occupancy": {
+              "description": "Updated occupancy.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "state": {
+              "description": "New operational state.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/BlockStateKind"
+                }
+              ]
+            },
+            "tick": {
+              "description": "Event tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Directed edge dynamically activated or deactivated.",
+          "type": "object",
+          "required": [
+            "active",
+            "from_block",
+            "from_port",
+            "kind",
+            "tick",
+            "to_block",
+            "to_port"
+          ],
+          "properties": {
+            "active": {
+              "description": "`true` when active/connected, `false` when disconnected.",
+              "type": "boolean"
+            },
+            "from_block": {
+              "description": "Upstream block path.",
+              "type": "string"
+            },
+            "from_port": {
+              "description": "Upstream port name.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "edge_toggled"
+              ]
+            },
+            "tick": {
+              "description": "Event tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "to_block": {
+              "description": "Downstream block path.",
+              "type": "string"
+            },
+            "to_port": {
+              "description": "Downstream port name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Resource pool capacity or usage changed.",
+          "type": "object",
+          "required": [
+            "capacity",
+            "in_use",
+            "key",
+            "kind",
+            "tick",
+            "waiting"
+          ],
+          "properties": {
+            "capacity": {
+              "description": "Updated capacity.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "in_use": {
+              "description": "Updated units in use.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "key": {
+              "description": "Pool key.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "pool_changed"
+              ]
+            },
+            "tick": {
+              "description": "Event tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "waiting": {
+              "description": "Updated waitlist count.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Exception signal emitted on a block.",
+          "type": "object",
+          "required": [
+            "block",
+            "code",
+            "kind",
+            "message",
+            "tick"
+          ],
+          "properties": {
+            "block": {
+              "description": "Block path.",
+              "type": "string"
+            },
+            "code": {
+              "description": "Exception code.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "exception_raised"
+              ]
+            },
+            "message": {
+              "description": "Human-readable message.",
+              "type": "string"
+            },
+            "tick": {
+              "description": "Event tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Block capacity dynamically resized.",
+          "type": "object",
+          "required": [
+            "block",
+            "kind",
+            "tick"
+          ],
+          "properties": {
+            "block": {
+              "description": "Block path.",
+              "type": "string"
+            },
+            "capacity": {
+              "description": "Updated capacity (`None` for unbounded).",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "capacity_changed"
+              ]
+            },
+            "tick": {
+              "description": "Event tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        }
+      ]
+    },
+    "VizKeyframe": {
+      "description": "Complete replay state checkpoint enabling O(log N) binary-search timeline seeking.",
+      "type": "object",
+      "required": [
+        "active_edges",
+        "blocks",
+        "entities",
+        "pools",
+        "tick"
+      ],
+      "properties": {
+        "active_edges": {
+          "description": "Active edges as `(from_block, from_port, to_block, to_port)` tuples.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "maxItems": 4,
+            "minItems": 4
+          }
+        },
+        "blocks": {
+          "description": "Snapshots for all scoped blocks.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/VizBlockSnapshot"
+          }
+        },
+        "entities": {
+          "description": "Entities present inside scoped blocks at this tick.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/VizEntitySummary"
+          }
+        },
+        "pools": {
+          "description": "Snapshots for all scoped pools.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/VizPoolSnapshot"
+          }
+        },
+        "tick": {
+          "description": "Tick of this checkpoint.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      }
+    },
+    "VizPoolSnapshot": {
+      "description": "Point-in-time snapshot of a resource pool stored inside a [`VizKeyframe`].",
+      "type": "object",
+      "required": [
+        "capacity",
+        "in_use",
+        "key",
+        "waiting"
+      ],
+      "properties": {
+        "capacity": {
+          "description": "Current unit capacity.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "in_use": {
+          "description": "Units currently seized.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "key": {
+          "description": "Resolved pool key.",
+          "type": "string"
+        },
+        "waiting": {
+          "description": "Waitlist queue length.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        }
+      }
+    },
+    "VizScopeMeta": {
+      "description": "Scope metadata describing tick bounds, module filter, and keyframe cadence.",
+      "type": "object",
+      "required": [
+        "end_tick",
+        "keyframe_interval",
+        "start_tick"
+      ],
+      "properties": {
+        "end_tick": {
+          "description": "Inclusive end tick of the recorded event/keyframe window.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "keyframe_interval": {
+          "description": "Fixed tick interval between periodic keyframes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "module_prefix": {
+          "description": "Optional composite module subtree prefix restricting detailed event capture.",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_tick": {
+          "description": "Inclusive start tick of the recorded event/keyframe window.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      }
+    },
+    "VizTopology": {
+      "description": "Static graph topology snapshot exported alongside replay keyframes.",
+      "type": "object",
+      "required": [
+        "blocks",
+        "edges",
+        "pools"
+      ],
+      "properties": {
+        "blocks": {
+          "description": "Primitive blocks included in the recorded scope.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/VizTopologyBlock"
+          }
+        },
+        "edges": {
+          "description": "Directed edges connecting scoped blocks (with initial active flag).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EdgeSpec"
+          }
+        },
+        "pools": {
+          "description": "Scoped resource pool keys.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "VizTopologyBlock": {
+      "description": "Static block metadata entry included in a bundle topology graph.",
+      "type": "object",
+      "required": [
+        "kind",
+        "module",
+        "path",
+        "ports"
+      ],
+      "properties": {
+        "capacity": {
+          "description": "Configured capacity, if bounded.",
+          "default": null,
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "kind": {
+          "description": "Block kind string (`source`, `queue`, `processor`, `sink`, `combiner`, `splitter`, `seize`, `release`).",
+          "type": "string"
+        },
+        "layout": {
+          "description": "Optional authored 2D schematic coordinate hint.",
+          "default": null,
+          "anyOf": [
+            {
+              "$ref": "#/definitions/LayoutHint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "module": {
+          "description": "Owning composite module path (`\"root\"` for top-level blocks).",
+          "type": "string"
+        },
+        "path": {
+          "description": "Canonical slash-delimited block path.",
+          "type": "string"
+        },
+        "ports": {
+          "description": "Declared port names on this block.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

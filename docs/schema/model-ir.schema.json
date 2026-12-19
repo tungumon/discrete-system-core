@@ -1,0 +1,3136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ModelIR",
+  "description": "Language-agnostic, serializable specification of a complete discrete-event simulation model.",
+  "type": "object",
+  "required": [
+    "blocks",
+    "edges",
+    "name"
+  ],
+  "properties": {
+    "blocks": {
+      "description": "Top-level blocks composing the model root.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/BlockSpec"
+      }
+    },
+    "blueprints": {
+      "description": "Named reusable composite blueprints.",
+      "default": {},
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/CompositeBlueprint"
+      }
+    },
+    "calendar_anchor": {
+      "description": "Optional wall-clock anchor for calendar-based schedules.",
+      "default": null,
+      "anyOf": [
+        {
+          "$ref": "#/definitions/CalendarAnchor"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "edges": {
+      "description": "Top-level edges connecting root blocks.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/EdgeSpec"
+      }
+    },
+    "entity_schemas": {
+      "description": "Declared entity schemas referenced by sources, ports, and combiners.",
+      "default": {},
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/EntitySchema"
+      }
+    },
+    "name": {
+      "description": "Human-readable model identifier.",
+      "type": "string"
+    },
+    "pools": {
+      "description": "Global resource pools accessible at model root or via explicit blueprint `pool_imports`.",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ResourcePoolSpec"
+      }
+    },
+    "scheduled_commands": {
+      "description": "Optional pre-scheduled dynamic runtime commands fired on the event timeline.",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ScheduledCommandSpec"
+      }
+    },
+    "schedules": {
+      "description": "Global availability schedules accessible to root blocks and blueprints.",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ScheduleSpec"
+      }
+    },
+    "schema_version": {
+      "description": "Schema version string matching [`SCHEMA_VERSION`].",
+      "default": "1.0.0",
+      "type": "string"
+    },
+    "variables": {
+      "description": "Global variables accessible at model root or via explicit blueprint `global_imports`.",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/VariableSpec"
+      }
+    }
+  },
+  "definitions": {
+    "BinaryOp": {
+      "description": "Binary operator supported inside [`Expr`].",
+      "oneOf": [
+        {
+          "description": "Addition.",
+          "type": "string",
+          "enum": [
+            "add"
+          ]
+        },
+        {
+          "description": "Subtraction.",
+          "type": "string",
+          "enum": [
+            "sub"
+          ]
+        },
+        {
+          "description": "Multiplication.",
+          "type": "string",
+          "enum": [
+            "mul"
+          ]
+        },
+        {
+          "description": "Division.",
+          "type": "string",
+          "enum": [
+            "div"
+          ]
+        },
+        {
+          "description": "Modulo remainder.",
+          "type": "string",
+          "enum": [
+            "mod"
+          ]
+        },
+        {
+          "description": "Equality comparison.",
+          "type": "string",
+          "enum": [
+            "eq"
+          ]
+        },
+        {
+          "description": "Inequality comparison.",
+          "type": "string",
+          "enum": [
+            "ne"
+          ]
+        },
+        {
+          "description": "Less-than comparison.",
+          "type": "string",
+          "enum": [
+            "lt"
+          ]
+        },
+        {
+          "description": "Less-than-or-equal comparison.",
+          "type": "string",
+          "enum": [
+            "le"
+          ]
+        },
+        {
+          "description": "Greater-than comparison.",
+          "type": "string",
+          "enum": [
+            "gt"
+          ]
+        },
+        {
+          "description": "Greater-than-or-equal comparison.",
+          "type": "string",
+          "enum": [
+            "ge"
+          ]
+        },
+        {
+          "description": "Logical conjunction.",
+          "type": "string",
+          "enum": [
+            "and"
+          ]
+        },
+        {
+          "description": "Logical disjunction.",
+          "type": "string",
+          "enum": [
+            "or"
+          ]
+        }
+      ]
+    },
+    "BlockHooks": {
+      "description": "Deterministic lifecycle hooks attached to any block.",
+      "type": "object",
+      "properties": {
+        "on_complete": {
+          "description": "Effects executed when a `Processor` completes processing an entity.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Effect"
+          }
+        },
+        "on_enter": {
+          "description": "Effects executed when an entity enters the block.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Effect"
+          }
+        },
+        "on_exception": {
+          "description": "Effects executed when an exception occurs on the block.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Effect"
+          }
+        },
+        "on_exit": {
+          "description": "Effects executed when an entity leaves the block.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Effect"
+          }
+        }
+      }
+    },
+    "BlockKind": {
+      "description": "Discriminated union defining the behavior of each of the 8 primitives plus `Composite`.",
+      "oneOf": [
+        {
+          "description": "Entity generator creating entities according to an interarrival expression.",
+          "type": "object",
+          "required": [
+            "entity_type",
+            "interarrival",
+            "kind"
+          ],
+          "properties": {
+            "batch_size": {
+              "description": "Number of entities produced per arrival event.",
+              "default": 1,
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "entity_type": {
+              "description": "Entity type name emitted by this source.",
+              "type": "string"
+            },
+            "initial_attrs": {
+              "description": "Attribute initializers evaluated for each created entity.",
+              "default": {},
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/Expr"
+              }
+            },
+            "interarrival": {
+              "description": "Expression yielding ticks between arrivals.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "source"
+              ]
+            },
+            "max_entities": {
+              "description": "Optional maximum total entities emitted before stopping.",
+              "default": null,
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Bounded or unbounded waiting buffer with pluggable dequeue discipline.",
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "capacity": {
+              "description": "Maximum occupancy, or `None` for unbounded capacity.",
+              "default": null,
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "discipline": {
+              "description": "Dequeue ordering discipline.",
+              "default": {
+                "discipline": "fifo"
+              },
+              "allOf": [
+                {
+                  "$ref": "#/definitions/QueueDiscipline"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "queue"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Time-advancing work block with concurrency, schedule, failure models, and interrupt policy.",
+          "type": "object",
+          "required": [
+            "duration",
+            "kind"
+          ],
+          "properties": {
+            "capacity": {
+              "description": "Maximum concurrent entities processed simultaneously.",
+              "default": 1,
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "duration": {
+              "description": "Expression yielding processing duration in ticks.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "failures": {
+              "description": "Composable breakdown/repair controllers attached to this processor.",
+              "default": [],
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/FailureModelSpec"
+              }
+            },
+            "interrupt_policy": {
+              "description": "Policy applied on shift end, break, breakdown, or capacity preemption.",
+              "default": "pause_and_resume",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/InterruptPolicy"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "processor"
+              ]
+            },
+            "schedule": {
+              "description": "Optional availability schedule name in scope.",
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Terminal block recording exiting entities and lifecycle latency metrics.",
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "sink"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Zero-time multi-input block combining entities by recipe.",
+          "type": "object",
+          "required": [
+            "kind",
+            "mode",
+            "recipe"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "combiner"
+              ]
+            },
+            "mode": {
+              "description": "Container kitting or recipe transform mode.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/CombinerMode"
+                }
+              ]
+            },
+            "recipe": {
+              "description": "Map from input port name to required entity count per output.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0.0
+              }
+            }
+          }
+        },
+        {
+          "description": "Zero-time block unpacking container entities or disassembling into outputs.",
+          "type": "object",
+          "required": [
+            "kind",
+            "mode"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "splitter"
+              ]
+            },
+            "mode": {
+              "description": "Unpack or disassemble mode.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SplitterMode"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Zero-time block acquiring units from a named `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "pool"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "seize"
+              ]
+            },
+            "pool": {
+              "description": "Target `ResourcePool` name in scope.",
+              "type": "string"
+            },
+            "priority": {
+              "description": "Waitlist priority (lower numeric value receives priority first).",
+              "default": 100,
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "units": {
+              "description": "Units requested per passing entity.",
+              "default": 1,
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Zero-time block returning units to a named `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "pool"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "release"
+              ]
+            },
+            "pool": {
+              "description": "Target `ResourcePool` name in scope.",
+              "type": "string"
+            },
+            "units": {
+              "description": "Units released per passing entity.",
+              "default": 1,
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Instance of a reusable [`CompositeBlueprint`].",
+          "type": "object",
+          "required": [
+            "blueprint",
+            "kind"
+          ],
+          "properties": {
+            "blueprint": {
+              "description": "Blueprint key inside [`ModelIR::blueprints`].",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "composite"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "BlockSpec": {
+      "description": "Concrete block instance inside a model root or composite blueprint.",
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "ports"
+      ],
+      "properties": {
+        "enabled": {
+          "description": "Initial enabled state at tick `0`.",
+          "default": true,
+          "type": "boolean"
+        },
+        "hooks": {
+          "description": "Lifecycle hooks attached to this block.",
+          "default": {
+            "on_complete": [],
+            "on_enter": [],
+            "on_exception": [],
+            "on_exit": []
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/BlockHooks"
+            }
+          ]
+        },
+        "id": {
+          "description": "Block identifier unique within its owning scope.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Primitive or composite kind configuration.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BlockKind"
+            }
+          ]
+        },
+        "layout": {
+          "description": "Optional 2D layout coordinates for schematic viewers.",
+          "default": null,
+          "anyOf": [
+            {
+              "$ref": "#/definitions/LayoutHint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ports": {
+          "description": "Declared input and output ports on this block.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PortSpec"
+          }
+        }
+      }
+    },
+    "BlockStateKind": {
+      "description": "Canonical operational state tracked by blocks for guards, stats, and visualization.",
+      "oneOf": [
+        {
+          "description": "Available and ready with no active work.",
+          "type": "string",
+          "enum": [
+            "idle"
+          ]
+        },
+        {
+          "description": "Actively processing or holding entities.",
+          "type": "string",
+          "enum": [
+            "busy"
+          ]
+        },
+        {
+          "description": "Holding a completed entity waiting for downstream acceptance.",
+          "type": "string",
+          "enum": [
+            "blocked"
+          ]
+        },
+        {
+          "description": "Waiting for an upstream entity or required resource unit.",
+          "type": "string",
+          "enum": [
+            "starved"
+          ]
+        },
+        {
+          "description": "Unavailable due to a breakdown/failure awaiting or undergoing repair.",
+          "type": "string",
+          "enum": [
+            "down"
+          ]
+        },
+        {
+          "description": "Unavailable due to a scheduled shift end, break, or vacation blackout.",
+          "type": "string",
+          "enum": [
+            "off_shift"
+          ]
+        },
+        {
+          "description": "Explicitly disabled via model configuration or runtime command.",
+          "type": "string",
+          "enum": [
+            "disabled"
+          ]
+        }
+      ]
+    },
+    "CalendarAnchor": {
+      "description": "Optional wall-clock anchor mapping integer ticks to UTC calendar dates and times.",
+      "type": "object",
+      "required": [
+        "start_utc",
+        "tick_unit"
+      ],
+      "properties": {
+        "start_utc": {
+          "description": "RFC 3339 UTC timestamp corresponding to tick `0` (for example, `2026-01-05T08:00:00Z`).",
+          "type": "string"
+        },
+        "tick_unit": {
+          "description": "Physical time unit represented by each integer tick.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TickUnit"
+            }
+          ]
+        }
+      }
+    },
+    "CombinerMode": {
+      "description": "Mode controlling how a `Combiner` merges required input entities.",
+      "oneOf": [
+        {
+          "description": "Preserves all input entities inside a container entity for lossless unpacking by `Splitter`.",
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "container"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Consumes input entities and produces a single new assembled entity of the given type.",
+          "type": "object",
+          "required": [
+            "mode",
+            "output_entity_type"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "transform"
+              ]
+            },
+            "output_entity_type": {
+              "description": "Entity type name of the assembled output entity.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "CompositeBlueprint": {
+      "description": "Reusable composition-only blueprint defining a domain module or subsystem.",
+      "type": "object",
+      "required": [
+        "blocks",
+        "edges",
+        "external_ports",
+        "name"
+      ],
+      "properties": {
+        "blocks": {
+          "description": "Internal child blocks composing this blueprint.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BlockSpec"
+          }
+        },
+        "edges": {
+          "description": "Internal directed edges connecting child blocks.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EdgeSpec"
+          }
+        },
+        "external_ports": {
+          "description": "External ports exposed by instances of this blueprint.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PortSpec"
+          }
+        },
+        "global_imports": {
+          "description": "Global variables explicitly imported from model root scope.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "input_mappings": {
+          "description": "Bindings from external input ports to internal child input ports.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PortMapping"
+          }
+        },
+        "name": {
+          "description": "Blueprint identifier referenced by [`BlockKind::Composite`].",
+          "type": "string"
+        },
+        "output_mappings": {
+          "description": "Bindings from internal child output ports to external output ports.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PortMapping"
+          }
+        },
+        "pool_imports": {
+          "description": "Global resource pools explicitly imported from model root scope.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pools": {
+          "description": "Private module-local resource pools encapsulated per instance.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ResourcePoolSpec"
+          }
+        },
+        "schedules": {
+          "description": "Private module-local schedules encapsulated per instance.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ScheduleSpec"
+          }
+        },
+        "variables": {
+          "description": "Private module-local variables encapsulated per instance.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/VariableSpec"
+          }
+        }
+      }
+    },
+    "ConditionalRoute": {
+      "description": "Conditional routing branch mapping an expression predicate to a target outgoing edge index.",
+      "type": "object",
+      "required": [
+        "cond",
+        "target_edge_index"
+      ],
+      "properties": {
+        "cond": {
+          "description": "Predicate expression evaluated for the offered entity.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            }
+          ]
+        },
+        "target_edge_index": {
+          "description": "Zero-based index into the port's active outgoing edge list.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        }
+      }
+    },
+    "DisassembleOutput": {
+      "description": "Output specification for a `Splitter` in disassemble mode.",
+      "type": "object",
+      "required": [
+        "count",
+        "entity_type",
+        "port"
+      ],
+      "properties": {
+        "count": {
+          "description": "Number of entities produced per input entity.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "entity_type": {
+          "description": "Entity type created on this output port.",
+          "type": "string"
+        },
+        "port": {
+          "description": "Target output port name.",
+          "type": "string"
+        }
+      }
+    },
+    "EdgeSpec": {
+      "description": "Directed edge connecting an output port to an input port.",
+      "type": "object",
+      "required": [
+        "from_block",
+        "from_port",
+        "to_block",
+        "to_port"
+      ],
+      "properties": {
+        "active": {
+          "description": "Initial active flag; inactive edges can be activated later via `Connect`.",
+          "default": true,
+          "type": "boolean"
+        },
+        "from_block": {
+          "description": "Upstream block ID within the owning scope.",
+          "type": "string"
+        },
+        "from_port": {
+          "description": "Upstream output port name.",
+          "type": "string"
+        },
+        "to_block": {
+          "description": "Downstream block ID within the owning scope.",
+          "type": "string"
+        },
+        "to_port": {
+          "description": "Downstream input port name.",
+          "type": "string"
+        }
+      }
+    },
+    "Effect": {
+      "description": "Deterministic state mutation or runtime command executed on block lifecycle hooks.",
+      "oneOf": [
+        {
+          "description": "Assigns the evaluated value to a scoped variable.",
+          "type": "object",
+          "required": [
+            "action",
+            "name",
+            "scope",
+            "value"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "set_var"
+              ]
+            },
+            "name": {
+              "description": "Target variable name.",
+              "type": "string"
+            },
+            "scope": {
+              "description": "Variable scope.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/VarScope"
+                }
+              ]
+            },
+            "value": {
+              "description": "Value expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Adds `delta` to a numeric scoped variable.",
+          "type": "object",
+          "required": [
+            "action",
+            "delta",
+            "name",
+            "scope"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "inc_var"
+              ]
+            },
+            "delta": {
+              "description": "Numeric increment expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "name": {
+              "description": "Target variable name.",
+              "type": "string"
+            },
+            "scope": {
+              "description": "Variable scope.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/VarScope"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Assigns an attribute on the current entity.",
+          "type": "object",
+          "required": [
+            "action",
+            "name",
+            "value"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "set_entity_attr"
+              ]
+            },
+            "name": {
+              "description": "Attribute name.",
+              "type": "string"
+            },
+            "value": {
+              "description": "Value expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Emits a structured exception signal on the owning block.",
+          "type": "object",
+          "required": [
+            "action",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "raise_exception"
+              ]
+            },
+            "code": {
+              "description": "Stable exception code.",
+              "type": "string"
+            },
+            "message": {
+              "description": "Human-readable diagnostic message.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Enqueues an atomic runtime topology/capacity/policy command between ticks.",
+          "type": "object",
+          "required": [
+            "action",
+            "command"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "command"
+              ]
+            },
+            "command": {
+              "description": "Command specification to apply atomically.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/RuntimeCommandSpec"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Executes nested effects conditionally based on `cond`.",
+          "type": "object",
+          "required": [
+            "action",
+            "cond",
+            "then_effects"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "conditional"
+              ]
+            },
+            "cond": {
+              "description": "Predicate expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "else_effects": {
+              "description": "Effects executed when `cond` evaluates to `false`.",
+              "default": [],
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Effect"
+              }
+            },
+            "then_effects": {
+              "description": "Effects executed when `cond` evaluates to `true`.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Effect"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "EntitySchema": {
+      "description": "Declared attribute schema for an entity type used in static type validation.",
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "attributes": {
+          "description": "Map of attribute names to their declared static types.",
+          "default": {},
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/ValueType"
+          }
+        },
+        "name": {
+          "description": "Logical entity type name (for example, `Part`, `Pallet`, or `Frame`).",
+          "type": "string"
+        }
+      }
+    },
+    "Expr": {
+      "description": "Compiled expression tree evaluated natively inside the Rust simulation kernel.",
+      "oneOf": [
+        {
+          "description": "Constant scalar literal value.",
+          "type": "object",
+          "required": [
+            "op",
+            "value"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "lit"
+              ]
+            },
+            "value": {
+              "description": "Literal value.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Reference to a scoped variable.",
+          "type": "object",
+          "required": [
+            "name",
+            "op",
+            "scope"
+          ],
+          "properties": {
+            "name": {
+              "description": "Variable identifier within the scope.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "var"
+              ]
+            },
+            "scope": {
+              "description": "Lexical variable scope.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/VarScope"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Reference to an attribute on the current entity.",
+          "type": "object",
+          "required": [
+            "name",
+            "op"
+          ],
+          "properties": {
+            "name": {
+              "description": "Attribute identifier.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "entity_attr"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Available unit count of a named `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "op",
+            "pool"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "pool_available"
+              ]
+            },
+            "pool": {
+              "description": "Pool name in scope.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Currently seized unit count of a named `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "op",
+            "pool"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "pool_in_use"
+              ]
+            },
+            "pool": {
+              "description": "Pool name in scope.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Total configured unit capacity of a named `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "op",
+            "pool"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "pool_capacity"
+              ]
+            },
+            "pool": {
+              "description": "Pool name in scope.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Boolean readiness state of a block's port.",
+          "type": "object",
+          "required": [
+            "block",
+            "op",
+            "port"
+          ],
+          "properties": {
+            "block": {
+              "description": "Target block ID or path.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "port_ready"
+              ]
+            },
+            "port": {
+              "description": "Target port name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Current entity occupancy of a block.",
+          "type": "object",
+          "required": [
+            "block",
+            "op"
+          ],
+          "properties": {
+            "block": {
+              "description": "Target block ID or path.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "block_occupancy"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Boolean check comparing a block's active state against `state`.",
+          "type": "object",
+          "required": [
+            "block",
+            "op",
+            "state"
+          ],
+          "properties": {
+            "block": {
+              "description": "Target block ID or path.",
+              "type": "string"
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "block_state_is"
+              ]
+            },
+            "state": {
+              "description": "Expected block operational state.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/BlockStateKind"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Current integer simulation clock tick as a `Duration`.",
+          "type": "object",
+          "required": [
+            "op"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "now"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Unary operation over a single operand.",
+          "type": "object",
+          "required": [
+            "expr",
+            "op",
+            "unary_op"
+          ],
+          "properties": {
+            "expr": {
+              "description": "Operand expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "unary"
+              ]
+            },
+            "unary_op": {
+              "description": "Operator tag.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/UnaryOp"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Binary operation over two operands.",
+          "type": "object",
+          "required": [
+            "binary_op",
+            "left",
+            "op",
+            "right"
+          ],
+          "properties": {
+            "binary_op": {
+              "description": "Operator tag.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/BinaryOp"
+                }
+              ]
+            },
+            "left": {
+              "description": "Left operand expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "binary"
+              ]
+            },
+            "right": {
+              "description": "Right operand expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Conditional ternary expression.",
+          "type": "object",
+          "required": [
+            "cond",
+            "else_expr",
+            "op",
+            "then_expr"
+          ],
+          "properties": {
+            "cond": {
+              "description": "Boolean condition expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "else_expr": {
+              "description": "Evaluated when `cond` is `false`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "if"
+              ]
+            },
+            "then_expr": {
+              "description": "Evaluated when `cond` is `true`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Minimum of two numeric expressions.",
+          "type": "object",
+          "required": [
+            "left",
+            "op",
+            "right"
+          ],
+          "properties": {
+            "left": {
+              "description": "Left numeric operand.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "min"
+              ]
+            },
+            "right": {
+              "description": "Right numeric operand.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Maximum of two numeric expressions.",
+          "type": "object",
+          "required": [
+            "left",
+            "op",
+            "right"
+          ],
+          "properties": {
+            "left": {
+              "description": "Left numeric operand.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "max"
+              ]
+            },
+            "right": {
+              "description": "Right numeric operand.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Clamps `value` to the inclusive interval `[min, max]`.",
+          "type": "object",
+          "required": [
+            "max",
+            "min",
+            "op",
+            "value"
+          ],
+          "properties": {
+            "max": {
+              "description": "Upper bound expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "min": {
+              "description": "Lower bound expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "clamp"
+              ]
+            },
+            "value": {
+              "description": "Input expression.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Continuous uniform random sample drawn from `[min, max)`.",
+          "type": "object",
+          "required": [
+            "max",
+            "min",
+            "op"
+          ],
+          "properties": {
+            "max": {
+              "description": "Upper bound.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "min": {
+              "description": "Lower bound.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "uniform"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Normal (Gaussian) random sample parameterized by `mean` and `std_dev`.",
+          "type": "object",
+          "required": [
+            "mean",
+            "op",
+            "std_dev"
+          ],
+          "properties": {
+            "mean": {
+              "description": "Distribution mean.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "normal"
+              ]
+            },
+            "std_dev": {
+              "description": "Distribution standard deviation (non-negative).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Exponential random sample parameterized by `mean`.",
+          "type": "object",
+          "required": [
+            "mean",
+            "op"
+          ],
+          "properties": {
+            "mean": {
+              "description": "Distribution mean (positive).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "exponential"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Triangular random sample over `[min, mode, max]`.",
+          "type": "object",
+          "required": [
+            "max",
+            "min",
+            "mode",
+            "op"
+          ],
+          "properties": {
+            "max": {
+              "description": "Upper bound.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "min": {
+              "description": "Lower bound.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "mode": {
+              "description": "Mode (peak).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "op": {
+              "type": "string",
+              "enum": [
+                "triangular"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Bernoulli trial returning `true` with probability `p`.",
+          "type": "object",
+          "required": [
+            "op",
+            "p"
+          ],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "bernoulli"
+              ]
+            },
+            "p": {
+              "description": "Success probability in `[0.0, 1.0]`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "FailureModelSpec": {
+      "description": "Composable breakdown and repair controller attached to a `Processor` or `ResourcePool`.",
+      "type": "object",
+      "required": [
+        "id",
+        "mttr",
+        "trigger"
+      ],
+      "properties": {
+        "id": {
+          "description": "Unique failure model identifier on its owner block or pool.",
+          "type": "string"
+        },
+        "maintenance_pool": {
+          "description": "Optional maintenance `ResourcePool` name that must be seized before repair starts.",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maintenance_units": {
+          "description": "Units required from `maintenance_pool` when specified.",
+          "default": 1,
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "mttr": {
+          "description": "Dynamic expression yielding repair duration in ticks once repair begins.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            }
+          ]
+        },
+        "trigger": {
+          "description": "Trigger governing when breakdowns occur.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/FailureTrigger"
+            }
+          ]
+        }
+      }
+    },
+    "FailureTrigger": {
+      "description": "Mechanism that triggers a breakdown event in a [`FailureModelSpec`].",
+      "oneOf": [
+        {
+          "description": "Time between failures measured on the simulation wall clock.",
+          "type": "object",
+          "required": [
+            "kind",
+            "mtbf"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "calendar_time"
+              ]
+            },
+            "mtbf": {
+              "description": "Expression yielding ticks until the next failure.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Time between failures accumulated only while the block is actively busy.",
+          "type": "object",
+          "required": [
+            "kind",
+            "mtbf"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "busy_time"
+              ]
+            },
+            "mtbf": {
+              "description": "Expression yielding busy ticks until the next failure.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Number of completed cycles between failures.",
+          "type": "object",
+          "required": [
+            "cycles_between_failures",
+            "kind"
+          ],
+          "properties": {
+            "cycles_between_failures": {
+              "description": "Expression yielding integer completed cycles until the next failure.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "cycle_count"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "InterruptPolicy": {
+      "description": "Policy applied when an active block loses availability due to a breakdown, break, or preemption.",
+      "oneOf": [
+        {
+          "description": "Complete the current entity before transitioning to `off_shift` or `down`.",
+          "type": "string",
+          "enum": [
+            "finish_current"
+          ]
+        },
+        {
+          "description": "Freeze remaining processing time and resume cleanly once availability returns.",
+          "type": "string",
+          "enum": [
+            "pause_and_resume"
+          ]
+        },
+        {
+          "description": "Abort current work and push the entity back to the block's input waiting buffer.",
+          "type": "string",
+          "enum": [
+            "abort_and_requeue"
+          ]
+        },
+        {
+          "description": "Abort current work and emit the entity out through the block's `exception` output port.",
+          "type": "string",
+          "enum": [
+            "abort_to_exception"
+          ]
+        }
+      ]
+    },
+    "LayoutHint": {
+      "description": "Optional 2D layout coordinates consumed by Level 2 schematic visualization viewers.",
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "description": "Horizontal schematic coordinate.",
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "description": "Vertical schematic coordinate.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "PortDirection": {
+      "description": "Direction of a block port.",
+      "oneOf": [
+        {
+          "description": "Accepts incoming entities from an upstream edge.",
+          "type": "string",
+          "enum": [
+            "input"
+          ]
+        },
+        {
+          "description": "Offers outgoing entities to downstream edges.",
+          "type": "string",
+          "enum": [
+            "output"
+          ]
+        }
+      ]
+    },
+    "PortMapping": {
+      "description": "Mapping linking an external composite boundary port to an internal child port.",
+      "type": "object",
+      "required": [
+        "external_port",
+        "internal_block",
+        "internal_port"
+      ],
+      "properties": {
+        "external_port": {
+          "description": "External port name on the blueprint boundary.",
+          "type": "string"
+        },
+        "internal_block": {
+          "description": "Internal child block ID inside the blueprint.",
+          "type": "string"
+        },
+        "internal_port": {
+          "description": "Internal port name on the child block.",
+          "type": "string"
+        }
+      }
+    },
+    "PortSpec": {
+      "description": "Typed port specification owned by a block or composite blueprint boundary.",
+      "type": "object",
+      "required": [
+        "direction",
+        "name"
+      ],
+      "properties": {
+        "direction": {
+          "description": "Port flow direction.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PortDirection"
+            }
+          ]
+        },
+        "entity_type": {
+          "description": "Optional declared entity type name for static compatibility checks.",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "guard": {
+          "description": "Optional compiled guard expression controlling when entities may enter or leave.",
+          "default": null,
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_exception": {
+          "description": "Marks an output port as the target for `AbortToException` or explicit exception routing.",
+          "default": false,
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Port name unique within its owning block.",
+          "type": "string"
+        },
+        "required": {
+          "description": "Whether this port must have at least one edge connected at build time.",
+          "default": true,
+          "type": "boolean"
+        },
+        "routing": {
+          "description": "Optional routing policy selecting among multiple outgoing edges on an output port.",
+          "default": null,
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RoutingPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "QueueDiscipline": {
+      "description": "Ordering policy applied when dequeuing waiting entities from a `Queue`.",
+      "oneOf": [
+        {
+          "description": "First-in, first-out.",
+          "type": "object",
+          "required": [
+            "discipline"
+          ],
+          "properties": {
+            "discipline": {
+              "type": "string",
+              "enum": [
+                "fifo"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Last-in, first-out.",
+          "type": "object",
+          "required": [
+            "discipline"
+          ],
+          "properties": {
+            "discipline": {
+              "type": "string",
+              "enum": [
+                "lifo"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Order by a numeric or boolean entity attribute.",
+          "type": "object",
+          "required": [
+            "attr",
+            "discipline"
+          ],
+          "properties": {
+            "ascending": {
+              "description": "When `true`, lower values dequeue first.",
+              "default": true,
+              "type": "boolean"
+            },
+            "attr": {
+              "description": "Attribute name used as priority key.",
+              "type": "string"
+            },
+            "discipline": {
+              "type": "string",
+              "enum": [
+                "priority"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Order by ascending estimated processing time attribute.",
+          "type": "object",
+          "required": [
+            "attr",
+            "discipline"
+          ],
+          "properties": {
+            "attr": {
+              "description": "Attribute holding the estimated processing duration.",
+              "type": "string"
+            },
+            "discipline": {
+              "type": "string",
+              "enum": [
+                "shortest_processing_time"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ResourcePoolSpec": {
+      "description": "Capacity-bounded reusable resource pool specification.",
+      "type": "object",
+      "required": [
+        "capacity",
+        "name"
+      ],
+      "properties": {
+        "capacity": {
+          "description": "Initial unit capacity at tick `0`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "failures": {
+          "description": "Optional failure models taking units or the pool offline.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FailureModelSpec"
+          }
+        },
+        "name": {
+          "description": "Pool identifier unique within its owning scope.",
+          "type": "string"
+        },
+        "schedule": {
+          "description": "Optional availability schedule name governing shifts and staffing curves.",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transition_policy": {
+          "description": "Transition policy when capacity shrinks while units are in use.",
+          "default": "drain",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TransitionPolicy"
+            }
+          ]
+        }
+      }
+    },
+    "RoutingPolicy": {
+      "description": "Policy determining which outgoing edge an output port selects when multiple edges exist.",
+      "oneOf": [
+        {
+          "description": "Offer to the first ready downstream edge in declaration order.",
+          "type": "object",
+          "required": [
+            "policy"
+          ],
+          "properties": {
+            "policy": {
+              "type": "string",
+              "enum": [
+                "first_available"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Cycle fairly across downstream edges starting after the previous success.",
+          "type": "object",
+          "required": [
+            "policy"
+          ],
+          "properties": {
+            "policy": {
+              "type": "string",
+              "enum": [
+                "round_robin"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Prefer the ready downstream block with the smallest current occupancy.",
+          "type": "object",
+          "required": [
+            "policy"
+          ],
+          "properties": {
+            "policy": {
+              "type": "string",
+              "enum": [
+                "shortest_queue"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Deterministic weighted selection across outgoing edges.",
+          "type": "object",
+          "required": [
+            "policy",
+            "weights"
+          ],
+          "properties": {
+            "policy": {
+              "type": "string",
+              "enum": [
+                "weighted"
+              ]
+            },
+            "weights": {
+              "description": "Non-negative weights aligned with the outgoing edge list.",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          }
+        },
+        {
+          "description": "First matching conditional predicate selects the target edge index.",
+          "type": "object",
+          "required": [
+            "policy",
+            "routes"
+          ],
+          "properties": {
+            "fallback": {
+              "description": "Optional fallback edge index when no predicate matches.",
+              "default": null,
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0.0
+            },
+            "policy": {
+              "type": "string",
+              "enum": [
+                "conditional"
+              ]
+            },
+            "routes": {
+              "description": "Ordered list of condition-to-edge rules.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ConditionalRoute"
+              }
+            }
+          }
+        },
+        {
+          "description": "Dispatch based on the stringified value of an entity attribute.",
+          "type": "object",
+          "required": [
+            "attr",
+            "mapping",
+            "policy"
+          ],
+          "properties": {
+            "attr": {
+              "description": "Entity attribute name.",
+              "type": "string"
+            },
+            "fallback": {
+              "description": "Optional fallback edge index when no key matches.",
+              "default": null,
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0.0
+            },
+            "mapping": {
+              "description": "Map from attribute value string to target edge index.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "format": "uint",
+                "minimum": 0.0
+              }
+            },
+            "policy": {
+              "type": "string",
+              "enum": [
+                "by_entity_attr"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "RuntimeCommandSpec": {
+      "description": "Atomic runtime mutation command applied cleanly between simulation events.",
+      "oneOf": [
+        {
+          "description": "Connect or reactivate a directed edge between existing ports.",
+          "type": "object",
+          "required": [
+            "cmd",
+            "edge"
+          ],
+          "properties": {
+            "cmd": {
+              "type": "string",
+              "enum": [
+                "connect"
+              ]
+            },
+            "edge": {
+              "description": "Edge definition to validate and connect.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/EdgeSpec"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Disconnect an active directed edge.",
+          "type": "object",
+          "required": [
+            "cmd",
+            "from_block",
+            "from_port",
+            "to_block",
+            "to_port"
+          ],
+          "properties": {
+            "cmd": {
+              "type": "string",
+              "enum": [
+                "disconnect"
+              ]
+            },
+            "from_block": {
+              "description": "Upstream block path or ID.",
+              "type": "string"
+            },
+            "from_port": {
+              "description": "Upstream output port name.",
+              "type": "string"
+            },
+            "to_block": {
+              "description": "Downstream block path or ID.",
+              "type": "string"
+            },
+            "to_port": {
+              "description": "Downstream input port name.",
+              "type": "string"
+            },
+            "transition_policy": {
+              "description": "Policy governing in-flight or waiting transfers.",
+              "default": "drain",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/TransitionPolicy"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Enable or disable a block.",
+          "type": "object",
+          "required": [
+            "block",
+            "cmd",
+            "enabled"
+          ],
+          "properties": {
+            "block": {
+              "description": "Target block path or ID.",
+              "type": "string"
+            },
+            "cmd": {
+              "type": "string",
+              "enum": [
+                "set_enabled"
+              ]
+            },
+            "enabled": {
+              "description": "Target enabled state.",
+              "type": "boolean"
+            },
+            "transition_policy": {
+              "description": "Policy applied when disabling an active block.",
+              "default": "drain",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/TransitionPolicy"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Resize the capacity of a `Queue`, `Processor`, or `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "capacity",
+            "cmd",
+            "target"
+          ],
+          "properties": {
+            "capacity": {
+              "description": "New unit capacity.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "cmd": {
+              "type": "string",
+              "enum": [
+                "set_capacity"
+              ]
+            },
+            "is_pool": {
+              "description": "`true` when resizing a `ResourcePool`, `false` for a block.",
+              "default": false,
+              "type": "boolean"
+            },
+            "target": {
+              "description": "Target block path/ID or pool name.",
+              "type": "string"
+            },
+            "transition_policy": {
+              "description": "Policy applied when shrinking below current occupancy/usage.",
+              "default": "drain",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/TransitionPolicy"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Swap the availability schedule attached to a `Processor` or `ResourcePool`.",
+          "type": "object",
+          "required": [
+            "cmd",
+            "target"
+          ],
+          "properties": {
+            "cmd": {
+              "type": "string",
+              "enum": [
+                "swap_schedule"
+              ]
+            },
+            "is_pool": {
+              "description": "`true` when targeting a `ResourcePool`, `false` for a `Processor`.",
+              "default": false,
+              "type": "boolean"
+            },
+            "schedule": {
+              "description": "New schedule identifier, or `None` to remove the schedule.",
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "target": {
+              "description": "Target block path/ID or pool name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Swap the routing policy on an output port.",
+          "type": "object",
+          "required": [
+            "block",
+            "cmd",
+            "port",
+            "routing"
+          ],
+          "properties": {
+            "block": {
+              "description": "Target block path or ID.",
+              "type": "string"
+            },
+            "cmd": {
+              "type": "string",
+              "enum": [
+                "swap_routing"
+              ]
+            },
+            "port": {
+              "description": "Target output port name.",
+              "type": "string"
+            },
+            "routing": {
+              "description": "Replacement routing policy.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/RoutingPolicy"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Swap the dequeue discipline on a `Queue`.",
+          "type": "object",
+          "required": [
+            "block",
+            "cmd",
+            "discipline"
+          ],
+          "properties": {
+            "block": {
+              "description": "Target `Queue` block path or ID.",
+              "type": "string"
+            },
+            "cmd": {
+              "type": "string",
+              "enum": [
+                "swap_discipline"
+              ]
+            },
+            "discipline": {
+              "description": "Replacement queue discipline.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/QueueDiscipline"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ScheduleRule": {
+      "description": "Single rule inside a [`ScheduleSpec`].",
+      "oneOf": [
+        {
+          "description": "Recurring weekly active shift with optional staffing/capacity override.",
+          "type": "object",
+          "required": [
+            "days",
+            "end_minute",
+            "kind",
+            "start_minute"
+          ],
+          "properties": {
+            "capacity": {
+              "description": "Optional capacity override while this shift is active.",
+              "default": null,
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "days": {
+              "description": "Days of the week on which the shift applies.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Weekday"
+              }
+            },
+            "end_minute": {
+              "description": "Shift end time in minutes after midnight UTC (`0..=1440`).",
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "weekly_shift"
+              ]
+            },
+            "start_minute": {
+              "description": "Shift start time in minutes after midnight UTC (`0..=1440`).",
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Recurring weekly intra-shift break forcing unavailability.",
+          "type": "object",
+          "required": [
+            "days",
+            "end_minute",
+            "kind",
+            "start_minute"
+          ],
+          "properties": {
+            "days": {
+              "description": "Days of the week on which the break applies.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Weekday"
+              }
+            },
+            "end_minute": {
+              "description": "Break end time in minutes after midnight UTC (`0..=1440`).",
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "weekly_break"
+              ]
+            },
+            "start_minute": {
+              "description": "Break start time in minutes after midnight UTC (`0..=1440`).",
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Full-day holiday or vacation blackout date in `YYYY-MM-DD` format (UTC).",
+          "type": "object",
+          "required": [
+            "date",
+            "kind"
+          ],
+          "properties": {
+            "date": {
+              "description": "ISO calendar date (`YYYY-MM-DD`).",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "blackout_date"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Explicit tick interval `[start_tick, end_tick)` during which availability is off.",
+          "type": "object",
+          "required": [
+            "end_tick",
+            "kind",
+            "start_tick"
+          ],
+          "properties": {
+            "end_tick": {
+              "description": "Exclusive end tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "blackout_range"
+              ]
+            },
+            "start_tick": {
+              "description": "Inclusive start tick.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Tick-relative repeating active/off cycle usable without a [`crate::CalendarAnchor`].",
+          "type": "object",
+          "required": [
+            "active_ticks",
+            "kind",
+            "off_ticks"
+          ],
+          "properties": {
+            "active_ticks": {
+              "description": "Duration of the active portion in ticks.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "periodic_interval"
+              ]
+            },
+            "off_ticks": {
+              "description": "Duration of the off-shift portion in ticks.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "offset_ticks": {
+              "description": "Phase offset applied from tick `0`.",
+              "default": 0,
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        }
+      ]
+    },
+    "ScheduleSpec": {
+      "description": "Composable event-driven availability schedule for processors and resource pools.",
+      "type": "object",
+      "required": [
+        "id",
+        "rules"
+      ],
+      "properties": {
+        "default_available": {
+          "description": "Availability when no shift or periodic rule covers a tick.",
+          "default": false,
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique identifier within the declaring scope.",
+          "type": "string"
+        },
+        "rules": {
+          "description": "Layered shift, break, blackout, and interval rules.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ScheduleRule"
+          }
+        }
+      }
+    },
+    "ScheduledCommandSpec": {
+      "description": "Runtime command scheduled to fire at a specific integer simulation tick.",
+      "type": "object",
+      "required": [
+        "at_tick",
+        "command"
+      ],
+      "properties": {
+        "at_tick": {
+          "description": "Tick at which the command is enqueued atomically.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "command": {
+          "description": "Runtime mutation command payload.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RuntimeCommandSpec"
+            }
+          ]
+        }
+      }
+    },
+    "SplitterMode": {
+      "description": "Mode controlling how a `Splitter` emits entities.",
+      "oneOf": [
+        {
+          "description": "Restores the original child entities stored inside a container entity with attributes intact.",
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "unpack"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Consumes the incoming entity and emits new entities per output specification.",
+          "type": "object",
+          "required": [
+            "mode",
+            "outputs"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "disassemble"
+              ]
+            },
+            "outputs": {
+              "description": "Output entity specifications emitted on each split.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DisassembleOutput"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "TickUnit": {
+      "description": "Physical duration represented by a single integer simulation tick.",
+      "oneOf": [
+        {
+          "description": "One microsecond per tick.",
+          "type": "string",
+          "enum": [
+            "microsecond"
+          ]
+        },
+        {
+          "description": "One millisecond per tick.",
+          "type": "string",
+          "enum": [
+            "millisecond"
+          ]
+        },
+        {
+          "description": "One second per tick.",
+          "type": "string",
+          "enum": [
+            "second"
+          ]
+        },
+        {
+          "description": "One minute per tick.",
+          "type": "string",
+          "enum": [
+            "minute"
+          ]
+        },
+        {
+          "description": "One hour per tick.",
+          "type": "string",
+          "enum": [
+            "hour"
+          ]
+        }
+      ]
+    },
+    "TransitionPolicy": {
+      "description": "Policy controlling in-flight entities or resource holders during capacity shrink or disconnect.",
+      "oneOf": [
+        {
+          "description": "Reject new arrivals while allowing in-flight work to finish naturally.",
+          "type": "string",
+          "enum": [
+            "drain"
+          ]
+        },
+        {
+          "description": "Immediately interrupt in-flight work using the block's [`InterruptPolicy`].",
+          "type": "string",
+          "enum": [
+            "preempt"
+          ]
+        }
+      ]
+    },
+    "UnaryOp": {
+      "description": "Unary operator supported inside [`Expr`].",
+      "oneOf": [
+        {
+          "description": "Numeric negation.",
+          "type": "string",
+          "enum": [
+            "neg"
+          ]
+        },
+        {
+          "description": "Logical negation.",
+          "type": "string",
+          "enum": [
+            "not"
+          ]
+        },
+        {
+          "description": "Absolute value.",
+          "type": "string",
+          "enum": [
+            "abs"
+          ]
+        },
+        {
+          "description": "Mathematical floor.",
+          "type": "string",
+          "enum": [
+            "floor"
+          ]
+        },
+        {
+          "description": "Mathematical ceiling.",
+          "type": "string",
+          "enum": [
+            "ceil"
+          ]
+        },
+        {
+          "description": "Round to nearest integer.",
+          "type": "string",
+          "enum": [
+            "round"
+          ]
+        }
+      ]
+    },
+    "Value": {
+      "description": "Scalar value stored in variables, entity attributes, and expression literals.",
+      "oneOf": [
+        {
+          "description": "Signed 64-bit integer value.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "int"
+              ]
+            },
+            "value": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        },
+        {
+          "description": "64-bit floating-point value.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "float"
+              ]
+            },
+            "value": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        },
+        {
+          "description": "Boolean value.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "bool"
+              ]
+            },
+            "value": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "description": "UTF-8 string value.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "str"
+              ]
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Non-negative duration expressed in integer simulation ticks.",
+          "type": "object",
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "duration"
+              ]
+            },
+            "value": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          }
+        }
+      ]
+    },
+    "ValueType": {
+      "description": "Static type tag corresponding to [`Value`].",
+      "oneOf": [
+        {
+          "description": "Signed 64-bit integer.",
+          "type": "string",
+          "enum": [
+            "int"
+          ]
+        },
+        {
+          "description": "64-bit floating-point number.",
+          "type": "string",
+          "enum": [
+            "float"
+          ]
+        },
+        {
+          "description": "Boolean.",
+          "type": "string",
+          "enum": [
+            "bool"
+          ]
+        },
+        {
+          "description": "UTF-8 string.",
+          "type": "string",
+          "enum": [
+            "str"
+          ]
+        },
+        {
+          "description": "Non-negative integer tick duration.",
+          "type": "string",
+          "enum": [
+            "duration"
+          ]
+        }
+      ]
+    },
+    "VarScope": {
+      "description": "Lexical scope selector for variable references and mutations.",
+      "oneOf": [
+        {
+          "description": "Variable declared in the current module or model root scope.",
+          "type": "string",
+          "enum": [
+            "local"
+          ]
+        },
+        {
+          "description": "Variable declared at model root and explicitly imported by a composite blueprint.",
+          "type": "string",
+          "enum": [
+            "global"
+          ]
+        }
+      ]
+    },
+    "VariableSpec": {
+      "description": "Lexically scoped typed variable declaration.",
+      "type": "object",
+      "required": [
+        "initial",
+        "name",
+        "var_type"
+      ],
+      "properties": {
+        "initial": {
+          "description": "Initial value at tick `0`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Value"
+            }
+          ]
+        },
+        "name": {
+          "description": "Variable identifier unique within its owning scope.",
+          "type": "string"
+        },
+        "var_type": {
+          "description": "Static type tag.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ValueType"
+            }
+          ]
+        }
+      }
+    },
+    "Weekday": {
+      "description": "Day of week used by recurring shift and break schedule rules.",
+      "oneOf": [
+        {
+          "description": "Monday.",
+          "type": "string",
+          "enum": [
+            "mon"
+          ]
+        },
+        {
+          "description": "Tuesday.",
+          "type": "string",
+          "enum": [
+            "tue"
+          ]
+        },
+        {
+          "description": "Wednesday.",
+          "type": "string",
+          "enum": [
+            "wed"
+          ]
+        },
+        {
+          "description": "Thursday.",
+          "type": "string",
+          "enum": [
+            "thu"
+          ]
+        },
+        {
+          "description": "Friday.",
+          "type": "string",
+          "enum": [
+            "fri"
+          ]
+        },
+        {
+          "description": "Saturday.",
+          "type": "string",
+          "enum": [
+            "sat"
+          ]
+        },
+        {
+          "description": "Sunday.",
+          "type": "string",
+          "enum": [
+            "sun"
+          ]
+        }
+      ]
+    }
+  }
+}

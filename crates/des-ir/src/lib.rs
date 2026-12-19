@@ -1,0 +1,21 @@
+//! Language-agnostic ModelIR, Expression AST, KPI snapshots, VizBundle, and JSON Schema contracts.
+
+#![deny(missing_docs)]
+
+pub mod availability;
+pub mod expr;
+pub mod ids;
+pub mod kpi;
+pub mod model;
+pub mod schema;
+pub mod types;
+pub mod viz;
+
+pub use availability::*;
+pub use expr::*;
+pub use ids::*;
+pub use kpi::*;
+pub use model::*;
+pub use schema::*;
+pub use types::*;
+pub use viz::*;
