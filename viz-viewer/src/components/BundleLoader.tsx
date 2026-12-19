@@ -1,0 +1,78 @@
+import React, { useState } from "react";
+import type { VizBundle } from "../types/vizBundle";
+import { validateBundle } from "../engine/replayEngine";
+
+interface BundleLoaderProps {
+  onLoad: (bundle: VizBundle) => void;
+  currentName?: string;
+}
+
+export const BundleLoader: React.FC<BundleLoaderProps> = ({ onLoad, currentName }) => {
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const text = await file.text();
+      onLoad(validateBundle(JSON.parse(text)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFetchUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!url.trim()) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch(url.trim());
+      if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
+      const json = await res.json();
+      onLoad(validateBundle(json));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <header className="loader-bar">
+      <div className="brand">
+        <span className="brand-dot" />
+        <strong>discrete-event-core</strong>
+        {currentName && <span className="model-pill">{currentName}</span>}
+      </div>
+      <div className="loader-controls">
+        <label className="btn-secondary">
+          Open .desviz.json
+          <input type="file" accept=".json,.desviz.json" onChange={handleFile} hidden />
+        </label>
+        <form onSubmit={handleFetchUrl} className="url-form">
+          <input
+            type="url"
+            placeholder="Load bundle URL..."
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          <button type="submit" disabled={loading}>
+            {loading ? "Loading…" : "Load"}
+          </button>
+        </form>
+      </div>
+      {error && (
+        <div role="alert" className="error-banner">
+          {error}
+        </div>
+      )}
+    </header>
+  );
+};
