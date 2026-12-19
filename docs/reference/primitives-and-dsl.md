@@ -1,6 +1,6 @@
 # Primitives & Expression DSL Reference
 
-`discrete-system-core` provides 8 sealed flow primitives plus `CompositeBlueprint`, a zero-polling Expression AST DSL, availability schedules, failure models, and atomic dynamic runtime commands.
+`discrete-system-core` provides eight flow primitives and four workflow control primitives. Use `CompositeBlueprint` to compose them with compiled expressions, availability schedules, failure models, and atomic runtime commands.
 
 ## Flow Primitives
 
@@ -14,6 +14,17 @@
 | `Splitter` | Zero-time `unpack` (lossless) or `disassemble` (new outputs) | `in`, `out` (or output specs) | No |
 | `Seize` | Zero-time acquisition from a `ResourcePool` | `in`, `out` | No |
 | `Release` | Zero-time return to a `ResourcePool` | `in`, `out` | No |
+
+## Workflow Control Primitives
+
+| Block | Purpose | Ports |
+| --- | --- | --- |
+| `Action` | Applies compiled effects immediately or after an optional duration | `in`, `out` |
+| `Decision` | Routes to the first branch whose Boolean condition holds, or to the default | `in`, named branch outputs, named default output |
+| `Signal` | Forwards the entity and publishes a channel event with optional correlation key, payload, and delivery latency | `in`, `out` |
+| `Await` | Waits for a matching event and optionally merges the delivered payload into the entity attributes | `in`, `out`, `exception` when a timeout is configured |
+
+`Await` consumes one matching signal. It listens on the channel alone when no correlation key is configured. A matching keyed waiter takes precedence over a channel-only waiter. Delivery and timeout events advance waiting flows without polling.
 
 ## Expression DSL & Lifecycle Effects
 

@@ -19,6 +19,8 @@ Machine-readable schema: [`docs/schema/model-ir.schema.json`](../schema/model-ir
 | `blocks` | `BlockSpec[]` | Yes | Top-level block instances |
 | `edges` | `EdgeSpec[]` | Yes | Directed `output -> input` connections |
 | `scheduled_commands` | `ScheduledCommandSpec[]` | No | Pre-scheduled atomic runtime mutations |
+| `dependencies` | `DependencyRule[]` | No | Executable block or module prerequisites |
+| `signal_contracts` | `map<string, BoundaryContract>` | No | Protocol, SLA, and failure semantics by channel |
 
 ## The 8 Flow Primitives (+ `composite`)
 
@@ -33,6 +35,14 @@ Machine-readable schema: [`docs/schema/model-ir.schema.json`](../schema/model-ir
 | `seize` | `in`, `out` | Zero-time acquisition of `units` from `pool` by `priority` |
 | `release` | `in`, `out` | Zero-time release of `units` back to `pool` |
 | `composite` | Blueprint `external_ports` | Flattened instance of a named `CompositeBlueprint` |
+
+The workflow control kinds are `action`, `decision`, `signal`, and `await`. Their ports and timing behavior are defined in the [primitives reference](primitives-and-dsl.md#workflow-control-primitives).
+
+## Domains, Prerequisites, and Reality Bindings
+
+- Blocks and blueprints can declare `domain` as `workflow`, `software`, `physical`, `human`, or `external`. An untagged child inherits its enclosing module's domain. Edges can carry a `boundary_contract`.
+- Each dependency rule has an `id`, a canonical block or module `target`, and a `requires` tree tagged by `kind`. Combine `step_completed`, `signal_received`, `expr_guard`, and `conflicts_with` with `all_of`, `any_of`, `at_least`, or `not`. The `scope` defaults to global history. Use `{ "kind": "per_correlation_key", "attr": "order_id" }` to match histories to an entity attribute.
+- Blocks can declare a `reality_binding` of kind `code`, `physical`, or `human`. A legacy `code_ref` supplies the code binding when `reality_binding` is absent. Static checks and supplied agent and human audit evidence use the [ConformanceReport schema](../schema/conformance-report.schema.json).
 
 ## Expression AST (`Expr`)
 

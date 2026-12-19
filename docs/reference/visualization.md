@@ -8,6 +8,8 @@
 - Top-level fields:
   - `topology`: scoped primitive blocks (`path`, `kind`, `module`, `capacity`, optional `layout: { x, y }`, `ports`), directed edges (`active`), and pool keys.
   - `module_tree`: immutable composite hierarchy enabling drill-down and breadcrumbs.
+  - `dependencies` and `signal_contracts`: optional executable prerequisites and descriptions of cross-system channels.
+  - `conformance`: optional [report](../schema/conformance-report.schema.json) with static, agent, and human findings. Block and module metadata carry domain and reality bindings.
   - `keyframes`: periodic full-state checkpoints (`blocks`, `pools`, `active_edges`, `entities`) supporting O(log K) binary-search timeline seeking.
   - `events`: compact chronological `VizEventDelta` records (`entity_created`, `entity_transfer`, `entity_exited`, `state_changed`, `edge_toggled`, `pool_changed`, `exception_raised`, `capacity_changed`).
   - `kpi_series`: full-run trend samples (`throughput_per_tick`, `total_wip`, `avg_effective_efficiency`, `avg_oee`, `avg_latency`, `block_utilization`) preserved even when detailed event recording is scoped.
@@ -47,6 +49,8 @@ Users can either:
 
 ### Viewer Capabilities
 
+- Switch between **System** domain lanes, **Module** topology, **Part** atomic flows, and **Dependency** prerequisites. The Dependency view highlights upstream prerequisites and downstream dependents when a node is selected.
+- Inspect conformance badges, evidence, and reality bindings on selected blocks or modules. Use `des workflow conformance --viz-out` to export a bundle with this evidence, or attach a saved report through `des workflow check --conformance`.
 - Deterministic layered auto-layout honoring explicit `(x, y)` `LayoutHint`s when supplied.
 - Double-click any composite node to drill down into its internal subgraph; use breadcrumbs to navigate back up.
 - Live operational state color overlays (`idle`, `busy`, `blocked`, `starved`, `down`, `off_shift`, `disabled`) and bottleneck highlighting (`blocked_ratio >= 0.25`).
