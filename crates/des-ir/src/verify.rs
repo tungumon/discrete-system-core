@@ -375,3 +375,70 @@ pub struct ScenarioComparisonReport {
     /// Recommended scenario name (highest `must_passed`, then `should_passed`, then lowest lead time).
     pub recommended_scenario: String,
 }
+
+/// Model parameter mutated across values during a [`ParameterSweepReport`].
+#[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SweepTarget {
+    /// Sweeps `capacity` of a root `ResourcePool` (e.g. staffing/headcount sizing).
+    PoolCapacity {
+        /// Pool name declared in `model.pools`.
+        pool: String,
+    },
+    /// Sweeps `capacity` of a root `Processor` or `Queue` block (e.g. parallel lanes or buffer size).
+    BlockCapacity {
+        /// Root block ID declared in `model.blocks`.
+        block_id: String,
+    },
+    /// Sweeps a root `Processor` block's constant duration in ticks (cycle-time sensitivity).
+    ProcessorDuration {
+        /// Root `Processor` block ID.
+        block_id: String,
+    },
+    /// Sweeps a root `Source` block's constant interarrival in ticks (demand stress testing).
+    SourceInterarrival {
+        /// Root `Source` block ID.
+        block_id: String,
+    },
+}
+
+/// Outcome for a single tested parameter value in a parameter sweep.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SweepPointOutcome {
+    /// Tested integer parameter value.
+    pub value: u64,
+    /// Overall verification status at this parameter value.
+    pub overall_status: VerificationStatus,
+    /// Summary pass/fail counts.
+    pub summary: VerificationSummary,
+    /// Per-requirement evaluation results.
+    pub results: Vec<RequirementResult>,
+    /// System-wide lead-time breakdown.
+    pub lead_time_summary: Option<LeadTimeSummary>,
+    /// Top ranked bottlenecks at this parameter value.
+    pub bottlenecks: Vec<BottleneckFinding>,
+}
+
+/// Complete report of a parameter sweep evaluating a model across candidate parameter values.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ParameterSweepReport {
+    /// Name of the evaluated `ModelIR`.
+    pub model_name: String,
+    /// Name of the evaluated `RequirementsSpec`.
+    pub spec_name: String,
+    /// Swept parameter target.
+    pub target: SweepTarget,
+    /// Simulation horizon in ticks.
+    pub stop_tick: u64,
+    /// Optional warm-up reset tick.
+    pub warmup_tick: Option<u64>,
+    /// Deterministic seeds executed for each sweep point.
+    pub seeds: Vec<u64>,
+    /// Outcomes in the order of tested values.
+    pub points: Vec<SweepPointOutcome>,
+    /// Minimum tested value that satisfied all `must` requirements (`None` if none passed).
+    pub min_passing_value: Option<u64>,
+    /// First tested value (in input order) that satisfied all `must` requirements.
+    pub first_passing_value: Option<u64>,
+}
+

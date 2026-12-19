@@ -10,11 +10,11 @@ use std::process::Command;
 
 use des_core::viz_recorder::VizConfig;
 use des_core::Simulation;
-use des_ir::{ModelIR, RequirementsSpec, Tick};
+use des_ir::{ModelIR, RequirementsSpec, SweepTarget, Tick};
 use des_validator::validate_model;
 use des_verify::{
-    compare_scenarios, diagnose_bottlenecks, verify_requirements, ScenarioCandidate,
-    VerificationConfig,
+    compare_scenarios, diagnose_bottlenecks, parameter_sweep, verify_requirements,
+    ScenarioCandidate, VerificationConfig,
 };
 use serde_json::{json, Value};
 
@@ -184,6 +184,25 @@ fn tool_definitions() -> Value {
                 "required": ["model", "stop_tick"],
                 "properties": {
                     "model": { "type": "object" },
+                    "stop_tick": { "type": "integer", "minimum": 1 },
+                    "warmup_tick": { "type": "integer", "minimum": 0 },
+                    "seeds": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+                    "num_seeds": { "type": "integer", "minimum": 1, "default": 1 },
+                    "max_bottlenecks": { "type": "integer", "minimum": 1, "default": 5 }
+                }
+            }
+        },
+        {
+            "name": "des_parameter_sweep",
+            "description": "Sweep a pool capacity, block capacity, processor duration, or source interarrival across candidate integer values to find the minimum value satisfying all requirements.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["model", "target", "values", "requirements", "stop_tick"],
+                "properties": {
+                    "model": { "type": "object" },
+                    "target": { "type": "object" },
+                    "values": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+                    "requirements": { "type": "object" },
                     "stop_tick": { "type": "integer", "minimum": 1 },
                     "warmup_tick": { "type": "integer", "minimum": 0 },
                     "seeds": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
@@ -454,6 +473,52 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
             };
             let report = diagnose_bottlenecks(&model, &config);
             Ok(text_content(serialize_pretty(&report)?, false))
+        }
+        "des_parameter_sweep" => {
+            let model_val = args
+                .get("model")
+                .ok_or((-32602, "Missing required argument 'model'".to_string()))?;
+            let target_val = args
+                .get("target")
+                .ok_or((-32602, "Missing required argument 'target'".to_string()))?;
+            let values_arr = args
+                .get("values")
+                .and_then(Value::as_array)
+                .ok_or((-32602, "Missing required array argument 'values'".to_string()))?;
+            let req_val = args
+                .get("requirements")
+                .ok_or((-32602, "Missing required argument 'requirements'".to_string()))?;
+            let config = parse_verification_config(&args)?;
+
+            let model: ModelIR = match serde_json::from_value(model_val.clone()) {
+                Ok(m) => m,
+                Err(e) => return Ok(text_content(format!("Invalid ModelIR JSON: {e}"), true)),
+            };
+            let target: SweepTarget = match serde_json::from_value(target_val.clone()) {
+                Ok(t) => t,
+                Err(e) => return Ok(text_content(format!("Invalid SweepTarget JSON: {e}"), true)),
+            };
+            let spec: RequirementsSpec = match serde_json::from_value(req_val.clone()) {
+                Ok(s) => s,
+                Err(e) => {
+                    return Ok(text_content(
+                        format!("Invalid RequirementsSpec JSON: {e}"),
+                        true,
+                    ))
+                }
+            };
+            let mut values = Vec::with_capacity(values_arr.len());
+            for v in values_arr {
+                let n = v.as_u64().ok_or((
+                    -32602,
+                    "All entries in 'values' must be non-negative integers".to_string(),
+                ))?;
+                values.push(n);
+            }
+            match parameter_sweep(&model, &target, &values, &spec, &config) {
+                Ok(report) => Ok(text_content(serialize_pretty(&report)?, false)),
+                Err(msg) => Ok(text_content(msg, true)),
+            }
         }
         other => Err((-32601, format!("Unknown tool: {other}"))),
     }

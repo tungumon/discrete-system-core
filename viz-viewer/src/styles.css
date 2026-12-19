@@ -245,3 +245,97 @@ body, html, #root {
   font-size: 12px;
   margin: 0;
 }
+
+.verify-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+}
+
+.verify-pass {
+  background: #064e3b;
+  color: #6ee7b7;
+  border: 1px solid #10b981;
+}
+
+.verify-fail,
+.verify-static_error {
+  background: #7f1d1d;
+  color: #fca5a5;
+  border: 1px solid #ef4444;
+}
+
+.verify-missing_data {
+  background: #78350f;
+  color: #fde68a;
+  border: 1px solid #f59e0b;
+}
+
+.verify-header,
+.verify-meta,
+.req-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.verify-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-bottom: 8px;
+}
+
+.verify-lt {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #334155;
+}
+
+.req-list,
+.bottleneck-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.req-item,
+.bottleneck-item {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.req-fail {
+  border-left: 3px solid #ef4444;
+}
+
+.req-pass {
+  border-left: 3px solid #10b981;
+}
+
+.req-desc {
+  color: #cbd5e1;
+  margin-top: 3px;
+}
+
+.req-nums {
+  color: #94a3b8;
+  margin-top: 2px;
+  font-size: 10px;
+}
+
+.bottleneck-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fbbf24;
+  margin: 10px 0 6px;
+}

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import type { BlockStateKind, VizBundle } from "../types/vizBundle";
+import type { VerificationReport } from "../types/verificationReport";
 import { layoutScopeGraph } from "../engine/autoLayout";
 import { computeModuleRollup, type ReplayState } from "../engine/replayEngine";
 
@@ -8,6 +9,7 @@ interface FlowCanvasProps {
   state: ReplayState;
   currentModule: string;
   selectedId: string | null;
+  verificationReport?: VerificationReport | null;
   onSelect: (id: string, kind: "block" | "composite") => void;
   onDrillDown: (modulePath: string) => void;
 }
@@ -27,6 +29,7 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   state,
   currentModule,
   selectedId,
+  verificationReport = null,
   onSelect,
   onDrillDown,
 }) => {
@@ -36,6 +39,22 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
     () => layoutScopeGraph(bundle, currentModule),
     [bundle, currentModule],
   );
+
+  const bottleneckSeverity = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!verificationReport) return map;
+    for (const f of verificationReport.bottlenecks) {
+      if (f.kind !== "block") continue;
+      map.set(f.path, Math.max(map.get(f.path) ?? 0, f.severity_score));
+      // Propagate worst child bottleneck severity up to ancestor composites.
+      const parts = f.path.split("/");
+      for (let i = 1; i < parts.length; i++) {
+        const prefix = parts.slice(0, i).join("/");
+        map.set(prefix, Math.max(map.get(prefix) ?? 0, f.severity_score));
+      }
+    }
+    return map;
+  }, [verificationReport]);
 
   const nodeById = useMemo(
     () => new Map(layout.nodes.map((n) => [n.id, n])),
@@ -180,14 +199,24 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
             const blockedRatio = node.isComposite
               ? stats!.maxBlockedRatio
               : (blockSnap?.blocked_ratio ?? 0);
-            const isBottleneck = blockedRatio >= 0.25;
+            const heatScore = bottleneckSeverity.get(node.id) ?? 0;
+            const isSevereBottleneck = heatScore >= 0.75;
+            const isBottleneck = heatScore >= 0.35 || blockedRatio >= 0.25;
             const fill = STATE_COLORS[nodeState] ?? "#475569";
+            const strokeColor = isSelected
+              ? "#38bdf8"
+              : isSevereBottleneck
+                ? "#ef4444"
+                : isBottleneck
+                  ? "#f59e0b"
+                  : fill;
 
             return (
               <g
                 key={node.id}
                 data-testid={`node-${node.id}`}
                 data-state={nodeState}
+                data-bottleneck={heatScore > 0 ? heatScore.toFixed(2) : undefined}
                 transform={`translate(${node.x}, ${node.y})`}
                 onClick={() => onSelect(node.id, node.isComposite ? "composite" : "block")}
                 onDoubleClick={() => {
@@ -199,11 +228,31 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
                   width={node.width}
                   height={node.height}
                   rx={10}
-                  fill="#1e293b"
-                  stroke={isSelected ? "#38bdf8" : isBottleneck ? "#f59e0b" : fill}
-                  strokeWidth={isSelected ? 3 : 2}
+                  fill={isSevereBottleneck ? "#2a161b" : "#1e293b"}
+                  stroke={strokeColor}
+                  strokeWidth={isSelected || isSevereBottleneck ? 3 : 2}
                 />
                 <rect width={10} height={node.height} rx={4} fill={fill} />
+                {heatScore >= 0.35 && (
+                  <g transform={`translate(${node.width - 46}, 6)`}>
+                    <rect
+                      width={40}
+                      height={16}
+                      rx={4}
+                      fill={isSevereBottleneck ? "#dc2626" : "#d97706"}
+                    />
+                    <text
+                      x={20}
+                      y={11}
+                      textAnchor="middle"
+                      fill="#ffffff"
+                      fontSize={9}
+                      fontWeight={700}
+                    >
+                      {Math.round(heatScore * 100)}%
+                    </text>
+                  </g>
+                )}
                 <text x={18} y={24} fill="#f8fafc" fontSize={12} fontWeight={600}>
                   {node.label.slice(0, 18)}
                 </text>

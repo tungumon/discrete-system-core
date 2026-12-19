@@ -1,5 +1,6 @@
 import React from "react";
 import type { VizBundle } from "../types/vizBundle";
+import type { VerificationReport } from "../types/verificationReport";
 import { computeModuleRollup, type ReplayState } from "../engine/replayEngine";
 
 interface KpiPanelProps {
@@ -7,6 +8,7 @@ interface KpiPanelProps {
   state: ReplayState;
   selectedId: string | null;
   selectedKind: "block" | "composite" | "pool" | null;
+  verificationReport?: VerificationReport | null;
   onSelectPool: (key: string) => void;
 }
 
@@ -55,6 +57,7 @@ export const KpiPanel: React.FC<KpiPanelProps> = ({
   state,
   selectedId,
   selectedKind,
+  verificationReport = null,
   onSelectPool,
 }) => {
   const series = bundle.kpi_series;
@@ -67,6 +70,83 @@ export const KpiPanel: React.FC<KpiPanelProps> = ({
 
   return (
     <aside className="kpi-panel">
+      {verificationReport && (
+        <section data-testid="verification-scorecard" className="verify-section">
+          <div className="verify-header">
+            <h3>Requirements Verification</h3>
+            <span className={`verify-pill verify-${verificationReport.overall_status}`}>
+              {verificationReport.overall_status.toUpperCase()}
+            </span>
+          </div>
+          <div className="inspector-box">
+            <div className="verify-meta">
+              <span>{verificationReport.spec_name || "Requirements"}</span>
+              <span>
+                Must: {verificationReport.summary.must_passed}/
+                {verificationReport.summary.must_passed + verificationReport.summary.must_failed}
+              </span>
+            </div>
+            {verificationReport.lead_time_summary && (
+              <dl className="kpi-grid verify-lt">
+                <dt>Lead time avg / p95</dt>
+                <dd>
+                  {verificationReport.lead_time_summary.lead_time_avg != null
+                    ? verificationReport.lead_time_summary.lead_time_avg.toFixed(1)
+                    : "—"}{" "}
+                  /{" "}
+                  {verificationReport.lead_time_summary.lead_time_p95 != null
+                    ? verificationReport.lead_time_summary.lead_time_p95.toFixed(1)
+                    : "—"}
+                </dd>
+                <dt>Value-Add / Wait</dt>
+                <dd>
+                  {verificationReport.lead_time_summary.value_add_ratio != null
+                    ? pct(verificationReport.lead_time_summary.value_add_ratio)
+                    : "—"}{" "}
+                  /{" "}
+                  {verificationReport.lead_time_summary.wait_ratio != null
+                    ? pct(verificationReport.lead_time_summary.wait_ratio)
+                    : "—"}
+                </dd>
+              </dl>
+            )}
+            <ul className="req-list">
+              {verificationReport.results.map((r) => (
+                <li key={r.id} className={`req-item req-${r.status}`}>
+                  <div className="req-top">
+                    <strong>{r.id}</strong>
+                    <span className={`verify-pill verify-${r.status}`}>
+                      {r.status.toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="req-desc">{r.description}</div>
+                  <div className="req-nums">
+                    Obs: {r.observed_mean != null ? r.observed_mean.toFixed(2) : "—"} · Target:{" "}
+                    {r.target_value}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {verificationReport.bottlenecks.length > 0 && (
+              <>
+                <h4 className="bottleneck-title">Ranked Bottlenecks</h4>
+                <ul className="bottleneck-list">
+                  {verificationReport.bottlenecks.map((b) => (
+                    <li key={`${b.kind}-${b.path}`} className="bottleneck-item">
+                      <div className="req-top">
+                        <code>{b.path}</code>
+                        <span>{Math.round(b.severity_score * 100)}%</span>
+                      </div>
+                      <div className="req-desc">{b.recommendation}</div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
       <h3>Selection Inspector</h3>
       <div className="inspector-box">
         {!selectedId && <p className="muted">Click any block, composite, or pool to inspect stats at t={state.tick}.</p>}

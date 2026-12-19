@@ -1,0 +1,17 @@
+[package]
+name = "des-workflow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Composition-only general process and business workflow blueprints (HumanTask, ApprovalGate, BatchStep, PriorityTriage) for discrete-event-core."
+
+[lints]
+workspace = true
+
+[dependencies]
+des-ir = { workspace = true }
+
+[dev-dependencies]
+des-core = { workspace = true }
+des-validator = { workspace = true }
+des-verify = { workspace = true }

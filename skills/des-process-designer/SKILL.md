@@ -24,13 +24,8 @@ Before building the model, clarify (or explicitly state reasonable assumptions f
 ## 2. Choose Domain Building Blocks
 
 Call `des_list_blocks` and `des_get_schema` (`model_ir` and `requirements_spec`) as needed.
-- **Manufacturing**: use `Workstation`, `AssemblyStation`, `Buffer`, `QualityGate`, `ShiftWorkforce`, `ParallelStation`, `TaktLine`, `EndOfLineReworkBay`.
-- **General Workflows**: compose the same primitives cleanly:
-  - **HumanTask**: `Queue` → `Seize(role_pool)` → `Processor(duration)` → `Release(role_pool)`
-  - **ApprovalGate**: `Processor` with conditional/probabilistic `RoutingPolicy` (`pass` / `rework` / `escalate`)
-  - **ParallelForkJoin**: `Splitter` → concurrent branches → `Combiner(recipe)`
-  - **PriorityTriage**: `Queue(priority)` → conditional `RoutingPolicy` → tiered lanes
-  - **BatchProcessing**: `Combiner(batch_size)` → `Processor` → `Splitter`
+- **Manufacturing** (`des-manufacturing` / `des_manufacturing`): `Workstation`, `AssemblyStation`, `Buffer`, `QualityGate`, `ShiftWorkforce`, `ParallelStation`, `TaktLine`, `EndOfLineReworkBay`.
+- **General Workflows** (`des-workflow` / `des_workflow`): `HumanTask` (`Queue` → `Seize` → `Processor` → `Release`), `ApprovalGate` (pass/reject rework routing + optional reviewer pool), `BatchStep` (`Combiner` → `Processor` → `Splitter`), `PriorityTriage` (`expedite`/`standard` routing), plus `ParallelForkJoin` (`Splitter` → concurrent branches → `Combiner`).
 
 ## 3. Formalize, Validate & Verify Loop
 
@@ -42,5 +37,7 @@ Call `des_list_blocks` and `des_get_schema` (`model_ir` and `requirements_spec`)
    - Overall verdict (`pass` / `fail`) and per-requirement **Target vs. Observed (mean, min–max, p95, seed pass rate, margin)**.
    - End-to-end **lead-time breakdown** (active processing vs. waiting vs. downstream blocking).
    - Ranked **bottlenecks** explaining *why* any requirement failed.
-5. **Test Redesigns**: Propose 1–3 concrete fixes (e.g., adding staff to a contended `ResourcePool`, adding a parallel lane, increasing buffer size, reducing rework) and run `des_compare_scenarios` to show exact metric deltas and the recommended option.
-6. **Optional Visual Replay**: Call `des_run_simulation` with `viz_output_path` to export a `.desviz.json` bundle for inspection in `viz-viewer/`.
+5. **Test Redesigns & Right-Size Resources**:
+   - Use `des_parameter_sweep` to automatically find the minimum pool capacity, block capacity, or cycle time that satisfies all `must` requirements.
+   - Use `des_compare_scenarios` to compare structural redesigns side-by-side and present exact metric deltas and trade-offs.
+6. **Optional Visual Replay**: Call `des_run_simulation` with `viz_output_path` to export a `.desviz.json` bundle, and load both the `.desviz.json` bundle and the `VerificationReport` JSON in `viz-viewer/` for visual replay, pass/fail badges, and bottleneck heat-maps.

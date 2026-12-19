@@ -6,6 +6,7 @@ members = [
     "crates/des-core",
     "crates/des-manufacturing",
     "crates/des-software",
+    "crates/des-workflow",
     "crates/des-verify",
     "crates/des-py",
     "crates/des-mcp",

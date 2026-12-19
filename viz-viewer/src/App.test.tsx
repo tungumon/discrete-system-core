@@ -163,4 +163,87 @@ describe("App viewer integration", () => {
       globalThis.fetch = origFetch;
     }
   });
+
+  it("renders VerificationReport scorecard and propagates bottleneck heat-map to canvas nodes", () => {
+    render(
+      <App
+        initialBundle={makeAppBundle()}
+        initialReport={{
+          model_name: "demo_app",
+          spec_name: "line_sla",
+          overall_status: "fail",
+          static_valid: true,
+          stop_tick: 100,
+          warmup_tick: null,
+          seeds: [0],
+          summary: {
+            total: 2,
+            must_passed: 1,
+            must_failed: 1,
+            should_passed: 0,
+            should_failed: 0,
+          },
+          results: [
+            {
+              id: "REQ-LT",
+              description: "p95 lead time <= 20 ticks",
+              severity: "must",
+              status: "fail",
+              target_value: 20,
+              observed_mean: 32.5,
+              observed_min: 32.5,
+              observed_max: 32.5,
+              observed_p95: 32.5,
+              seed_pass_rate: 0,
+              margin: -12.5,
+              explanation: "FAIL",
+            },
+            {
+              id: "REQ-EXITS",
+              description: "Exits >= 5",
+              severity: "must",
+              status: "pass",
+              target_value: 5,
+              observed_mean: 8,
+              observed_min: 8,
+              observed_max: 8,
+              observed_p95: 8,
+              seed_pass_rate: 1,
+              margin: 3,
+              explanation: "PASS",
+            },
+          ],
+          lead_time_summary: {
+            avg_exits_per_seed: 8,
+            lead_time_avg: 24.0,
+            lead_time_p50: 22.0,
+            lead_time_p95: 32.5,
+            lead_time_max: 40,
+            value_add_ratio: 0.4,
+            wait_ratio: 0.6,
+            blocked_ratio: 0.0,
+            makespan_avg: 95,
+          },
+          bottlenecks: [
+            {
+              kind: "block",
+              path: "ws1/proc",
+              severity_score: 0.92,
+              primary_symptom: "high_utilization",
+              metrics: { utilization: 0.92 },
+              recommendation: "Add a second parallel processor in ws1.",
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId("overall-verify-badge")).toHaveTextContent("FAIL");
+    expect(screen.getByTestId("verification-scorecard")).toHaveTextContent("REQ-LT");
+    expect(screen.getByTestId("verification-scorecard")).toHaveTextContent(
+      "Add a second parallel processor in ws1.",
+    );
+    // Child bottleneck ws1/proc propagates severity heat-map up to composite ws1 at root scope.
+    expect(screen.getByTestId("node-ws1")).toHaveAttribute("data-bottleneck", "0.92");
+  });
 });

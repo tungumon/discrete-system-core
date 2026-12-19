@@ -1,16 +1,25 @@
 import React, { useState } from "react";
 import type { VizBundle } from "../types/vizBundle";
+import {
+  validateVerificationReport,
+  type VerificationReport,
+  type VerificationStatus,
+} from "../types/verificationReport";
 import { validateBundle } from "../engine/replayEngine";
 
 interface BundleLoaderProps {
   onLoad: (bundle: VizBundle) => void;
+  onLoadReport?: (report: VerificationReport) => void;
   currentName?: string;
+  verificationStatus?: VerificationStatus | null;
   externalError?: string | null;
 }
 
 export const BundleLoader: React.FC<BundleLoaderProps> = ({
   onLoad,
+  onLoadReport,
   currentName,
+  verificationStatus = null,
   externalError = null,
 }) => {
   const [url, setUrl] = useState("");
@@ -25,6 +34,21 @@ export const BundleLoader: React.FC<BundleLoaderProps> = ({
     try {
       const text = await file.text();
       onLoad(validateBundle(JSON.parse(text)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onLoadReport) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const text = await file.text();
+      onLoadReport(validateVerificationReport(JSON.parse(text)));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -57,12 +81,32 @@ export const BundleLoader: React.FC<BundleLoaderProps> = ({
         <span className="brand-dot" />
         <strong>discrete-system-core</strong>
         {currentName && <span className="model-pill">{currentName}</span>}
+        {verificationStatus && (
+          <span
+            data-testid="overall-verify-badge"
+            className={`verify-pill verify-${verificationStatus}`}
+          >
+            {verificationStatus.toUpperCase()}
+          </span>
+        )}
       </div>
       <div className="loader-controls">
         <label className="btn-secondary">
           Open .desviz.json
           <input type="file" accept=".json,.desviz.json" onChange={handleFile} hidden />
         </label>
+        {onLoadReport && (
+          <label className="btn-secondary">
+            Open Verification Report
+            <input
+              type="file"
+              accept=".json"
+              aria-label="Open Verification Report"
+              onChange={handleReportFile}
+              hidden
+            />
+          </label>
+        )}
         <form onSubmit={handleFetchUrl} className="url-form">
           <input
             type="url"

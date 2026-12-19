@@ -9,10 +9,12 @@ use std::collections::BTreeMap;
 use des_core::entity::EntitySnapshot;
 use des_core::Simulation;
 use des_ir::{
-    AllKpisSnapshot, BottleneckFinding, BottleneckKind, ComparisonOp, LeadTimeSummary, ModelIR,
-    ReplicationRule, Requirement, RequirementMetric, RequirementResult, RequirementSeverity,
-    RequirementStatus, RequirementTarget, RequirementsSpec, ScenarioComparisonReport,
-    ScenarioOutcome, Tick, VerificationReport, VerificationStatus, VerificationSummary,
+    AllKpisSnapshot, BlockKind, BottleneckFinding, BottleneckKind, ComparisonOp, Expr,
+    LeadTimeSummary, ModelIR, ParameterSweepReport, ReplicationRule, Requirement,
+    RequirementMetric, RequirementResult, RequirementSeverity, RequirementStatus,
+    RequirementTarget, RequirementsSpec, ScenarioComparisonReport, ScenarioOutcome,
+    SweepPointOutcome, SweepTarget, Tick, Value, VerificationReport, VerificationStatus,
+    VerificationSummary,
 };
 use des_validator::validate_model;
 
@@ -273,6 +275,127 @@ pub fn compare_scenarios(
         baseline: baseline_outcome,
         candidates: candidate_outcomes,
         recommended_scenario,
+    }
+}
+
+/// Evaluates `model` across each value in `values` for `target` against `spec`,
+/// returning per-point verification outcomes plus `min_passing_value` and `first_passing_value`.
+///
+/// Returns `Err(message)` if `target` does not match an existing pool or block in `model`.
+pub fn parameter_sweep(
+    model: &ModelIR,
+    target: &SweepTarget,
+    values: &[u64],
+    spec: &RequirementsSpec,
+    config: &VerificationConfig,
+) -> Result<ParameterSweepReport, String> {
+    let seeds = config.effective_seeds();
+    let warmup = config.effective_warmup();
+    let mut points = Vec::with_capacity(values.len());
+    let mut min_passing_value: Option<u64> = None;
+    let mut first_passing_value: Option<u64> = None;
+
+    for &val in values {
+        let mut variant = model.clone();
+        apply_sweep_value(&mut variant, target, val)?;
+        let rep = verify_requirements(&variant, spec, config);
+        if rep.overall_status == VerificationStatus::Pass {
+            if first_passing_value.is_none() {
+                first_passing_value = Some(val);
+            }
+            min_passing_value = Some(min_passing_value.map_or(val, |cur| cur.min(val)));
+        }
+        points.push(SweepPointOutcome {
+            value: val,
+            overall_status: rep.overall_status,
+            summary: rep.summary,
+            results: rep.results,
+            lead_time_summary: rep.lead_time_summary,
+            bottlenecks: rep.bottlenecks,
+        });
+    }
+
+    Ok(ParameterSweepReport {
+        model_name: model.name.clone(),
+        spec_name: spec.name.clone(),
+        target: target.clone(),
+        stop_tick: config.stop_tick,
+        warmup_tick: warmup,
+        seeds,
+        points,
+        min_passing_value,
+        first_passing_value,
+    })
+}
+
+fn apply_sweep_value(model: &mut ModelIR, target: &SweepTarget, value: u64) -> Result<(), String> {
+    match target {
+        SweepTarget::PoolCapacity { pool } => {
+            let cap = u32::try_from(value)
+                .map_err(|_| format!("Pool capacity {value} exceeds u32::MAX"))?;
+            let found = model.pools.iter_mut().find(|p| p.name == *pool);
+            match found {
+                Some(p) => {
+                    p.capacity = cap;
+                    Ok(())
+                }
+                None => Err(format!("Pool '{pool}' not found in model.pools")),
+            }
+        }
+        SweepTarget::BlockCapacity { block_id } => {
+            let cap = u32::try_from(value)
+                .map_err(|_| format!("Block capacity {value} exceeds u32::MAX"))?;
+            let block = model
+                .blocks
+                .iter_mut()
+                .find(|b| b.id == *block_id)
+                .ok_or_else(|| format!("Block '{block_id}' not found in model.blocks"))?;
+            match &mut block.kind {
+                BlockKind::Processor { capacity, .. } => {
+                    *capacity = cap;
+                    Ok(())
+                }
+                BlockKind::Queue { capacity, .. } => {
+                    *capacity = Some(cap);
+                    Ok(())
+                }
+                _ => Err(format!(
+                    "Block '{block_id}' does not support capacity sweeping (expected processor or queue)"
+                )),
+            }
+        }
+        SweepTarget::ProcessorDuration { block_id } => {
+            let block = model
+                .blocks
+                .iter_mut()
+                .find(|b| b.id == *block_id)
+                .ok_or_else(|| format!("Block '{block_id}' not found in model.blocks"))?;
+            match &mut block.kind {
+                BlockKind::Processor { duration, .. } => {
+                    *duration = Expr::Lit {
+                        value: Value::Duration(value),
+                    };
+                    Ok(())
+                }
+                _ => Err(format!("Block '{block_id}' is not a processor block")),
+            }
+        }
+        SweepTarget::SourceInterarrival { block_id } => {
+            let block = model
+                .blocks
+                .iter_mut()
+                .find(|b| b.id == *block_id)
+                .ok_or_else(|| format!("Block '{block_id}' not found in model.blocks"))?;
+            match &mut block.kind {
+                BlockKind::Source { interarrival, .. } => {
+                    *interarrival = Expr::Lit {
+                        value: Value::Duration(value),
+                    };
+                    Ok(())
+                }
+                _ => Err(format!("Block '{block_id}' is not a source block")),
+            }
+        }
     }
 }
 
@@ -1183,5 +1306,42 @@ mod tests {
         assert_eq!(rep.overall_status, VerificationStatus::StaticError);
         assert!(!rep.static_valid);
         assert!(!rep.static_diagnostics.is_empty());
+    }
+
+    #[test]
+    fn parameter_sweep_finds_minimum_capacity_satisfying_requirements() {
+        let model = build_manufacturing_line(16, 1);
+        let spec = RequirementsSpec {
+            name: "line_sla".to_string(),
+            description: None,
+            requirements: vec![Requirement {
+                id: "REQ-LT".to_string(),
+                description: "Mean lead time <= 30 ticks".to_string(),
+                target: RequirementTarget::System,
+                metric: RequirementMetric::LeadTimeAvg,
+                op: ComparisonOp::Lte,
+                target_value: 30.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            }],
+        };
+
+        let sweep = parameter_sweep(
+            &model,
+            &SweepTarget::BlockCapacity {
+                block_id: "mach2".to_string(),
+            },
+            &[1, 2, 3],
+            &spec,
+            &VerificationConfig::single_seed(500, 0),
+        )
+        .expect("valid sweep");
+
+        assert_eq!(sweep.points.len(), 3);
+        assert_eq!(sweep.points[0].overall_status, VerificationStatus::Fail);
+        assert_eq!(sweep.points[1].overall_status, VerificationStatus::Pass);
+        assert_eq!(sweep.min_passing_value, Some(2));
+        assert_eq!(sweep.first_passing_value, Some(2));
     }
 }

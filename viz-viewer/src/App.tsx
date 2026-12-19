@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type { VizBundle } from "./types/vizBundle";
+import {
+  validateVerificationReport,
+  type VerificationReport,
+} from "./types/verificationReport";
 import { seekToTick, validateBundle } from "./engine/replayEngine";
 import { BundleLoader } from "./components/BundleLoader";
 import { FlowCanvas } from "./components/FlowCanvas";
@@ -8,10 +12,15 @@ import { KpiPanel } from "./components/KpiPanel";
 
 interface AppProps {
   initialBundle?: VizBundle | null;
+  initialReport?: VerificationReport | null;
 }
 
-export const App: React.FC<AppProps> = ({ initialBundle = null }) => {
+export const App: React.FC<AppProps> = ({
+  initialBundle = null,
+  initialReport = null,
+}) => {
   const [bundle, setBundle] = useState<VizBundle | null>(initialBundle);
+  const [report, setReport] = useState<VerificationReport | null>(initialReport);
   const [urlError, setUrlError] = useState<string | null>(null);
   const [currentTick, setCurrentTick] = useState(initialBundle?.scope.start_tick ?? 0);
   const [currentModule, setCurrentModule] = useState("root");
@@ -19,26 +28,42 @@ export const App: React.FC<AppProps> = ({ initialBundle = null }) => {
   const [selectedKind, setSelectedKind] = useState<"block" | "composite" | "pool" | null>(null);
 
   useEffect(() => {
-    if (bundle) return;
     const params = new URLSearchParams(window.location.search);
-    const url = params.get("bundle");
-    if (!url) return;
-    setUrlError(null);
-    fetch(url)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${url}`);
-        return res.json();
-      })
-      .then((data) => {
-        const valid = validateBundle(data);
-        setBundle(valid);
-        setCurrentTick(valid.scope.start_tick);
-        setCurrentModule("root");
-      })
-      .catch((err) => {
-        setUrlError(err instanceof Error ? err.message : String(err));
-      });
-  }, [bundle]);
+    const bundleUrl = params.get("bundle");
+    const reportUrl = params.get("report");
+
+    if (!bundle && bundleUrl) {
+      setUrlError(null);
+      fetch(bundleUrl)
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${bundleUrl}`);
+          return res.json();
+        })
+        .then((data) => {
+          const valid = validateBundle(data);
+          setBundle(valid);
+          setCurrentTick(valid.scope.start_tick);
+          setCurrentModule("root");
+        })
+        .catch((err) => {
+          setUrlError(err instanceof Error ? err.message : String(err));
+        });
+    }
+
+    if (!report && reportUrl) {
+      fetch(reportUrl)
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${reportUrl}`);
+          return res.json();
+        })
+        .then((data) => {
+          setReport(validateVerificationReport(data));
+        })
+        .catch((err) => {
+          setUrlError(err instanceof Error ? err.message : String(err));
+        });
+    }
+  }, [bundle, report]);
 
   const handleLoad = (next: VizBundle) => {
     setUrlError(null);
@@ -56,13 +81,23 @@ export const App: React.FC<AppProps> = ({ initialBundle = null }) => {
 
   return (
     <div className="app-shell">
-      <BundleLoader onLoad={handleLoad} currentName={bundle?.model_name} externalError={urlError} />
+      <BundleLoader
+        onLoad={handleLoad}
+        onLoadReport={(nextReport) => {
+          setUrlError(null);
+          setReport(nextReport);
+        }}
+        currentName={bundle?.model_name}
+        verificationStatus={report?.overall_status ?? null}
+        externalError={urlError}
+      />
       {!bundle || !replayState ? (
         <main className="empty-state">
           <h1>Level 2 Replay Viewer</h1>
           <p>
             Open a local <code>.desviz.json</code> bundle or pass <code>?bundle=&lt;url&gt;</code>{" "}
-            to inspect flows, composite drill-downs, breakdowns, dynamic rewiring, and KPIs.
+            (and optional <code>&amp;report=&lt;url&gt;</code>) to inspect flows, composite
+            drill-downs, breakdowns, requirements scorecards, and bottleneck heat-maps.
           </p>
         </main>
       ) : (
@@ -73,6 +108,7 @@ export const App: React.FC<AppProps> = ({ initialBundle = null }) => {
               state={replayState}
               currentModule={currentModule}
               selectedId={selectedId}
+              verificationReport={report}
               onSelect={(id, kind) => {
                 setSelectedId(id);
                 setSelectedKind(kind);
@@ -88,6 +124,7 @@ export const App: React.FC<AppProps> = ({ initialBundle = null }) => {
               state={replayState}
               selectedId={selectedId}
               selectedKind={selectedKind}
+              verificationReport={report}
               onSelectPool={(key) => {
                 setSelectedId(key);
                 setSelectedKind("pool");

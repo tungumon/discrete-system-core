@@ -437,5 +437,30 @@ fn mcp_verification_and_scenario_comparison_tools() {
         serde_json::from_str(diag_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(diag_body["static_valid"], true);
     assert!(diag_body["lead_time_summary"]["lead_time_avg"].as_f64().unwrap() > 25.0);
+
+    // 6. des_parameter_sweep finds minimum capacity 2 across [1, 2, 3].
+    let sweep_req = json!({
+        "jsonrpc": "2.0",
+        "id": 14,
+        "method": "tools/call",
+        "params": {
+            "name": "des_parameter_sweep",
+            "arguments": {
+                "model": make_model(1),
+                "target": {"kind": "block_capacity", "block_id": "step"},
+                "values": [1, 2, 3],
+                "requirements": requirements,
+                "stop_tick": 500
+            }
+        }
+    });
+    let sweep_resp: Value =
+        serde_json::from_str(&des_mcp::handle_json_rpc_line(&sweep_req.to_string()).unwrap())
+            .unwrap();
+    let sweep_body: Value =
+        serde_json::from_str(sweep_resp["result"]["content"][0]["text"].as_str().unwrap())
+            .unwrap();
+    assert_eq!(sweep_body["min_passing_value"], 2);
+    assert_eq!(sweep_body["first_passing_value"], 2);
 }
 
