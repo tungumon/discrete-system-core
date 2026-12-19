@@ -318,6 +318,8 @@ pub enum BlockKind {
         /// Blueprint key inside [`ModelIR::blueprints`].
         blueprint: String,
     },
+    /// Pulsed (takt) multi-station assembly line with Stop-and-Fix or Push-Through and optional PERT constraints.
+    TaktLine(crate::takt::TaktLineSpec),
 }
 
 /// Concrete block instance inside a model root or composite blueprint.

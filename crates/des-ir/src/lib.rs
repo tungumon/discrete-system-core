@@ -9,6 +9,7 @@ pub mod ids;
 pub mod kpi;
 pub mod model;
 pub mod schema;
+pub mod takt;
 pub mod types;
 pub mod viz;
 
@@ -18,5 +19,6 @@ pub use ids::*;
 pub use kpi::*;
 pub use model::*;
 pub use schema::*;
+pub use takt::*;
 pub use types::*;
 pub use viz::*;

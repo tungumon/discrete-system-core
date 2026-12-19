@@ -94,6 +94,33 @@
     }
   },
   "definitions": {
+    "AccessLockConstraint": {
+      "description": "Geometric or process access-lock constraint: completing `closing_task` while `target_task` is open blocks access.",
+      "type": "object",
+      "required": [
+        "closing_task",
+        "on_violation",
+        "target_task"
+      ],
+      "properties": {
+        "closing_task": {
+          "description": "Task whose completion closes physical/process access to `target_task`.",
+          "type": "string"
+        },
+        "on_violation": {
+          "description": "Policy enforced when this access lock is triggered.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ViolationPolicy"
+            }
+          ]
+        },
+        "target_task": {
+          "description": "Task whose access is blocked if still open when `closing_task` runs.",
+          "type": "string"
+        }
+      }
+    },
     "BinaryOp": {
       "description": "Binary operator supported inside [`Expr`].",
       "oneOf": [
@@ -530,6 +557,69 @@
               ]
             }
           }
+        },
+        {
+          "description": "Pulsed (takt) multi-station assembly line with Stop-and-Fix or Push-Through and optional PERT constraints.",
+          "type": "object",
+          "required": [
+            "kind",
+            "mode",
+            "stations",
+            "takt_time"
+          ],
+          "properties": {
+            "eol_rework": {
+              "description": "Optional End-of-Line rework bay completing outstanding work after the last station.",
+              "default": null,
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/EndOfLineReworkSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "takt_line"
+              ]
+            },
+            "mode": {
+              "description": "Stop-and-Fix or Push-Through operating mode.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/TaktMode"
+                }
+              ]
+            },
+            "stations": {
+              "description": "Ordered sequence of stations from entry (`0`) to exit (`N - 1`).",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/TaktStationSpec"
+              }
+            },
+            "takt_time": {
+              "description": "Fixed takt interval in integer simulation ticks (must be `> 0`).",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "task_graph": {
+              "description": "Optional developer-defined PERT precedence and geometric-lock task graph.",
+              "default": null,
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/TaskGraphSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -669,6 +759,25 @@
           ]
         }
       }
+    },
+    "CarryoverPolicy": {
+      "description": "Policy controlling where unfinished (traveled) work may be executed under [`TaktMode::PushThrough`].",
+      "oneOf": [
+        {
+          "description": "Unfinished work travels untouched to the End-of-Line rework bay.",
+          "type": "string",
+          "enum": [
+            "end_of_line_only"
+          ]
+        },
+        {
+          "description": "Downstream stations may execute carried-over tasks during spare takt slack if listed as eligible.",
+          "type": "string",
+          "enum": [
+            "downstream_if_eligible"
+          ]
+        }
+      ]
     },
     "CombinerMode": {
       "description": "Mode controlling how a `Combiner` merges required input entities.",
@@ -1083,6 +1192,27 @@
           }
         }
       ]
+    },
+    "EndOfLineReworkSpec": {
+      "description": "Optional End-of-Line rework / hospital bay completing outstanding traveled work after the last takt station.",
+      "type": "object",
+      "properties": {
+        "capacity": {
+          "description": "Maximum concurrent entities undergoing end-of-line rework.",
+          "default": 1,
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "schedule": {
+          "description": "Optional availability schedule name in scope.",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     },
     "EntitySchema": {
       "description": "Declared attribute schema for an entity type used in static type validation.",
@@ -1995,6 +2125,36 @@
         }
       }
     },
+    "PrecedenceEdge": {
+      "description": "Hard precedence edge (`prerequisite` must complete before `dependent` may start).",
+      "type": "object",
+      "required": [
+        "dependent",
+        "prerequisite"
+      ],
+      "properties": {
+        "dependent": {
+          "description": "Task ID that depends on `prerequisite`.",
+          "type": "string"
+        },
+        "on_violation": {
+          "description": "Optional violation policy applied when `prerequisite` is still open at `dependent`'s station.",
+          "default": null,
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ViolationPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prerequisite": {
+          "description": "Task ID that must be completed first.",
+          "type": "string"
+        }
+      }
+    },
     "QueueDiscipline": {
       "description": "Ordering policy applied when dequeuing waiting entities from a `Queue`.",
       "oneOf": [
@@ -2778,6 +2938,161 @@
         }
       ]
     },
+    "TaktMode": {
+      "description": "Operating mode of a pulsed [`TaktLineSpec`] when a station has unfinished work at a takt pulse.",
+      "oneOf": [
+        {
+          "description": "Reactive Andon barrier: hold all stations until the slowest finishes, then shift synchronously.",
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "stop_and_fix"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Preempt unfinished work at the exact takt tick, attach remaining work to the entity, and shift on time.",
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "carryover": {
+              "description": "Policy governing whether downstream stations may absorb carried-over work.",
+              "default": "end_of_line_only",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/CarryoverPolicy"
+                }
+              ]
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "push_through"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "TaktStationSpec": {
+      "description": "Single station slot inside an ordered [`TaktLineSpec`].",
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "duration": {
+          "description": "Optional station-level processing duration used when no [`TaskGraphSpec`] tasks are assigned here.",
+          "default": null,
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failures": {
+          "description": "Optional failure/repair models attached to this station.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FailureModelSpec"
+          }
+        },
+        "id": {
+          "description": "Unique station identifier within the owning takt line.",
+          "type": "string"
+        },
+        "schedule": {
+          "description": "Optional availability schedule name in scope.",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "TaskGraphSpec": {
+      "description": "Declarative PERT / precedence and geometric-lock constraint graph attached to a [`TaktLineSpec`].",
+      "type": "object",
+      "properties": {
+        "access_locks": {
+          "description": "Geometric/process access locks (`closing_task` locks `target_task`).",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AccessLockConstraint"
+          }
+        },
+        "precedences": {
+          "description": "Directed `HardPrecedence` edges (`prerequisite -> dependent`); must be acyclic.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PrecedenceEdge"
+          }
+        },
+        "tasks": {
+          "description": "All work packages performed across the takt line.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TaskSpec"
+          }
+        }
+      }
+    },
+    "TaskSpec": {
+      "description": "Single work package / task within a developer-defined [`TaskGraphSpec`].",
+      "type": "object",
+      "required": [
+        "assigned_station",
+        "duration",
+        "id"
+      ],
+      "properties": {
+        "assigned_station": {
+          "description": "Primary takt station ID assigned to perform this task.",
+          "type": "string"
+        },
+        "can_do_at_eol": {
+          "description": "Whether this task is physically possible to finish in the End-of-Line rework bay.",
+          "default": true,
+          "type": "boolean"
+        },
+        "duration": {
+          "description": "Compiled expression yielding the task's base processing duration in ticks.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            }
+          ]
+        },
+        "eligible_stations": {
+          "description": "Additional downstream station IDs permitted to perform this task under `DownstreamIfEligible`.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "description": "Unique task identifier within the owning [`TaskGraphSpec`].",
+          "type": "string"
+        }
+      }
+    },
     "TickUnit": {
       "description": "Physical duration represented by a single integer simulation tick.",
       "oneOf": [
@@ -3077,6 +3392,65 @@
           ]
         }
       }
+    },
+    "ViolationPolicy": {
+      "description": "Action taken when a geometric/process constraint is violated or about to be violated.",
+      "oneOf": [
+        {
+          "description": "Override `PushThrough` and hold the takt line reactively until the prerequisite/target task completes.",
+          "type": "object",
+          "required": [
+            "policy"
+          ],
+          "properties": {
+            "policy": {
+              "type": "string",
+              "enum": [
+                "force_stop_and_fix"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Allow execution to continue, but add an extra teardown/redo duration when executing the blocked task later.",
+          "type": "object",
+          "required": [
+            "penalty",
+            "policy"
+          ],
+          "properties": {
+            "penalty": {
+              "description": "Compiled expression yielding additional teardown/redo ticks.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Expr"
+                }
+              ]
+            },
+            "policy": {
+              "type": "string",
+              "enum": [
+                "teardown_penalty"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Flag the entity as unrecoverable and route it out of the line's `exception` output port.",
+          "type": "object",
+          "required": [
+            "policy"
+          ],
+          "properties": {
+            "policy": {
+              "type": "string",
+              "enum": [
+                "route_to_exception"
+              ]
+            }
+          }
+        }
+      ]
     },
     "Weekday": {
       "description": "Day of week used by recurring shift and break schedule rules.",

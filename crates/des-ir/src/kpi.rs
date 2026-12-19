@@ -112,6 +112,31 @@ pub struct PoolKpiSnapshot {
     pub avg_wait_ticks: f64,
 }
 
+/// Precalculated KPIs for a pulsed [`TaktLineSpec`](crate::takt::TaktLineSpec) block.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct TaktLineKpi {
+    /// Hierarchical block path of the takt line.
+    pub line_path: String,
+    /// Query simulation tick.
+    pub at_tick: u64,
+    /// Total completed synchronous takt pulses.
+    pub takt_cycles: u64,
+    /// Cumulative ticks the takt line was held by Stop-and-Fix / ForceStopAndFix Andon stops.
+    pub andon_stop_ticks: u64,
+    /// Number of takt cycles delayed by an Andon stop.
+    pub andon_stop_count: u64,
+    /// Cumulative ticks the takt line was held waiting for a blocked downstream output port.
+    pub blocked_takt_ticks: u64,
+    /// Cumulative unfinished work ticks pushed across station boundaries as traveled work.
+    pub traveled_work_ticks: u64,
+    /// Count of entities that experienced at least one traveled-work push-through.
+    pub traveled_work_entities: u64,
+    /// Total geometric/process constraint violations triggered on this line.
+    pub constraint_violations: u64,
+    /// Cumulative processing ticks spent in the End-of-Line rework bay (including teardown penalties).
+    pub eol_rework_ticks: u64,
+}
+
 /// Combined KPI report for an entire simulation snapshot.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct AllKpisSnapshot {
@@ -125,6 +150,9 @@ pub struct AllKpisSnapshot {
     pub modules: BTreeMap<String, ModuleKpiSnapshot>,
     /// Per-pool KPIs keyed by resolved pool key.
     pub pools: BTreeMap<String, PoolKpiSnapshot>,
+    /// Per-takt-line KPIs keyed by block path.
+    #[serde(default)]
+    pub takt_lines: BTreeMap<String, TaktLineKpi>,
 }
 
 /// Category of a structured simulation event trace entry.
