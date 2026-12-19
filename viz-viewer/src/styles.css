@@ -105,6 +105,8 @@ body, html, #root {
 .canvas-toolbar {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 8px 12px;
   background: #0f172a;
   border-bottom: 1px solid #1e293b;
@@ -120,6 +122,43 @@ body, html, #root {
   color: #38bdf8;
   font-weight: 600;
 }
+
+.view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.view-tabs button[aria-pressed="true"] {
+  background: #193753;
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.part-scope {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #b9c9dd;
+  font-size: 12px;
+}
+
+.part-scope select {
+  color: #e2e8f0;
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+
+.canvas-empty {
+  color: #94a3b8;
+  margin: 24px;
+}
+
+.conformance-verified { color: #86efac; }
+.conformance-needs_human_review, .conformance-pending_physical_data { color: #fde68a; }
+.conformance-missing_file, .conformance-missing_symbol, .conformance-failed { color: #fca5a5; }
 
 .canvas-viewport {
   overflow: auto;

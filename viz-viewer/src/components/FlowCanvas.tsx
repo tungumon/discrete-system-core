@@ -1,13 +1,16 @@
 import React, { useMemo, useState } from "react";
-import type { BlockStateKind, VizBundle } from "../types/vizBundle";
+import type { BlockStateKind, DiagramView, VizBundle } from "../types/vizBundle";
+import { conformanceBadge, findingsFor } from "../types/conformance";
 import type { VerificationReport } from "../types/verificationReport";
-import { layoutScopeGraph } from "../engine/autoLayout";
+import { dependencyHighlights, layoutView } from "../engine/viewLayout";
 import { computeModuleRollup, type ReplayState } from "../engine/replayEngine";
 
 interface FlowCanvasProps {
   bundle: VizBundle;
   state: ReplayState;
   currentModule: string;
+  view: DiagramView;
+  onChangeView: (view: DiagramView) => void;
   selectedId: string | null;
   verificationReport?: VerificationReport | null;
   onSelect: (id: string, kind: "block" | "composite") => void;
@@ -23,11 +26,19 @@ const STATE_COLORS: Record<BlockStateKind, string> = {
   off_shift: "#64748b",
   disabled: "#1f2937",
 };
+const VIEWS: Record<DiagramView, string> = {
+  system: "System",
+  module: "Module",
+  part: "Part",
+  dependency: "Dependency",
+};
 
 export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   bundle,
   state,
   currentModule,
+  view,
+  onChangeView,
   selectedId,
   verificationReport = null,
   onSelect,
@@ -36,8 +47,15 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const layout = useMemo(
-    () => layoutScopeGraph(bundle, currentModule),
-    [bundle, currentModule],
+    () => layoutView(bundle, currentModule, view),
+    [bundle, currentModule, view],
+  );
+  const [selectedGate, setSelectedGate] = useState<string | null>(null);
+  const focus = selectedGate ?? selectedId;
+  const highlights = useMemo(
+    () => view === "dependency" && focus && layout.nodes.some((node) => node.id === focus)
+      ? dependencyHighlights(layout, focus) : null,
+    [view, layout, focus],
   );
 
   const bottleneckSeverity = useMemo(() => {
@@ -74,6 +92,14 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   return (
     <section className="canvas-panel">
       <div className="canvas-toolbar">
+        <nav className="view-tabs" aria-label="Diagram views">
+          {(Object.entries(VIEWS) as [DiagramView, string][]).map(([id, label]) => (
+            <button type="button" key={id} aria-pressed={view === id}
+              onClick={() => { setSelectedGate(null); onChangeView(id); }}>
+              {label}
+            </button>
+          ))}
+        </nav>
         <nav aria-label="Module breadcrumbs" className="breadcrumbs">
           {breadcrumbs.map((crumb, idx) => (
             <React.Fragment key={crumb}>
@@ -81,13 +107,24 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
               <button
                 type="button"
                 className={crumb === currentModule ? "crumb active" : "crumb"}
-                onClick={() => onDrillDown(crumb)}
+                onClick={() => { setSelectedGate(null); onDrillDown(crumb); }}
               >
                 {crumb === "root" ? "root" : crumb.split("/").slice(-1)[0]}
               </button>
             </React.Fragment>
           ))}
         </nav>
+        {view === "part" && bundle.module_tree.some((module) => module.path !== "root") && (
+          <label className="part-scope">
+            Module scope
+            <select value={currentModule} onChange={(event) => onDrillDown(event.target.value)}>
+              <option value="root">Root</option>
+              {bundle.module_tree.filter((module) => module.path !== "root").map((module) => (
+                <option key={module.path} value={module.path}>{module.path}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="zoom-controls">
           <button type="button" onClick={() => setZoom((z) => Math.max(0.5, z - 0.15))}>
             -
@@ -108,7 +145,10 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
         </div>
       </div>
 
-      <div className="canvas-viewport">
+      <div className="canvas-viewport" aria-label={`${VIEWS[view]} diagram`}>
+        {view === "dependency" && layout.nodes.length === 0 && (
+          <p className="canvas-empty">No dependency rules in this scope.</p>
+        )}
         <svg
           width="100%"
           height="100%"
@@ -140,33 +180,46 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
             </marker>
           </defs>
 
+          {layout.lanes?.map((lane) => (
+            <g key={lane.label} aria-label={`${lane.label} domain`}>
+              <rect x={16} y={lane.y} width={layout.width - 32} height={lane.height}
+                rx={14} fill="#111d31" stroke="#304058" />
+              <text x={32} y={lane.y + 23} fill="#b9c9dd" fontSize={13}>{lane.label}</text>
+            </g>
+          ))}
+
           {layout.edges.map((e) => {
             const from = nodeById.get(e.fromNode);
             const to = nodeById.get(e.toNode);
             if (!from || !to) return null;
-            const active = e.rawKeys.some((k) => state.activeEdges.has(k));
+            const active = Boolean(e.staticLink) || e.rawKeys.some((k) => state.activeEdges.has(k));
+            const highlighted = highlights?.links.has(e.id);
+            const color = highlighted ? "#fbbf24" : e.boundaryLabel ? "#c4b5fd" : active ? "#38bdf8" : "#475569";
             const x1 = from.x + from.width;
             const y1 = from.y + from.height / 2;
             const x2 = to.x;
             const y2 = to.y + to.height / 2;
             const mx = (x1 + x2) / 2;
             return (
+              <g key={e.id} opacity={highlights && !highlighted ? 0.2 : active ? 0.95 : 0.35}>
               <path
-                key={e.id}
                 data-testid={`edge-${e.id}`}
                 data-active={active ? "true" : "false"}
+                data-highlighted={highlighted || undefined}
                 d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
                 fill="none"
-                stroke={active ? "#38bdf8" : "#475569"}
+                stroke={color}
                 strokeWidth={active ? 2.5 : 1.5}
-                strokeDasharray={active ? undefined : "6 5"}
-                opacity={active ? 0.95 : 0.35}
+                strokeDasharray={active && !e.boundaryLabel ? undefined : "6 5"}
                 markerEnd={active ? "url(#arrow-active)" : "url(#arrow-inactive)"}
               />
+              {e.boundaryLabel && <text x={mx} y={(y1 + y2) / 2 - 7}
+                textAnchor="middle" fill={color} fontSize={10}>{e.boundaryLabel}</text>}
+              </g>
             );
           })}
 
-          {state.recentTransfers.map((tr) => {
+          {view !== "dependency" && state.recentTransfers.map((tr) => {
             const from = nodeById.get(tr.from_block);
             const to = nodeById.get(tr.to_block);
             if (!from || !to) return null;
@@ -186,7 +239,13 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
           })}
 
           {layout.nodes.map((node) => {
-            const isSelected = selectedId === node.id;
+            const isGate = node.kind === "prerequisite";
+            const isSelected = focus === node.id;
+            const badges = [...new Set(findingsFor(bundle.conformance, node.id).map(conformanceBadge))];
+            const selectNode = () => {
+              setSelectedGate(isGate ? node.id : null);
+              if (!isGate) onSelect(node.id, node.isComposite ? "composite" : "block");
+            };
             const stats = node.isComposite
               ? computeModuleRollup(state, bundle, node.id)
               : null;
@@ -218,12 +277,26 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
                 data-state={nodeState}
                 data-bottleneck={heatScore > 0 ? heatScore.toFixed(2) : undefined}
                 transform={`translate(${node.x}, ${node.y})`}
-                onClick={() => onSelect(node.id, node.isComposite ? "composite" : "block")}
+                role="button"
+                aria-label={node.label}
+                tabIndex={0}
+                opacity={highlights && !highlights.related.has(node.id) ? 0.32 : 1}
+                onClick={selectNode}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    selectNode();
+                  }
+                }}
                 onDoubleClick={() => {
-                  if (node.isComposite) onDrillDown(node.id);
+                  if (node.isComposite) {
+                    setSelectedGate(null);
+                    onDrillDown(node.id);
+                  }
                 }}
                 style={{ cursor: "pointer" }}
               >
+                <title>{[node.id, ...badges].join(" · ")}</title>
                 <rect
                   width={node.width}
                   height={node.height}
@@ -256,14 +329,14 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
                 <text x={18} y={24} fill="#f8fafc" fontSize={12} fontWeight={600}>
                   {node.label.slice(0, 18)}
                 </text>
-                <text x={18} y={42} fill="#94a3b8" fontSize={10}>
-                  {node.kind} · {nodeState}
+                <text x={18} y={42} fill={badges.length ? "#c4b5fd" : "#94a3b8"} fontSize={10}>
+                  {badges.length ? badges[0] + (badges.length > 1 ? ` +${badges.length - 1}` : "") : isGate ? "Prerequisite" : `${node.kind} · ${nodeState}`}
                 </text>
-                <text x={18} y={58} fill="#cbd5e1" fontSize={10}>
+                {!isGate && <text x={18} y={58} fill="#cbd5e1" fontSize={10}>
                   WIP: {occ}
                   {cap != null ? ` / ${cap}` : ""}
                   {node.isComposite ? "  [2× click]" : ""}
-                </text>
+                </text>}
               </g>
             );
           })}

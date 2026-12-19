@@ -1,4 +1,30 @@
 import type { VerificationReport } from "./verificationReport";
+import type { ConformanceReport, RealityBinding } from "./conformance";
+
+export type DiagramView = "system" | "module" | "part" | "dependency";
+export type SystemDomain = "workflow" | "software" | "physical" | "human" | "external";
+
+export interface BoundaryContract {
+  protocol?: string | null;
+  sla?: string | null;
+  failure_semantics?: string | null;
+}
+
+export type DependencyExpr =
+  | { kind: "step_completed" | "conflicts_with"; path: string }
+  | { kind: "signal_received"; channel: string }
+  | { kind: "expr_guard"; expr: unknown }
+  | { kind: "all_of" | "any_of"; rules: DependencyExpr[] }
+  | { kind: "at_least"; k: number; of: DependencyExpr[] }
+  | { kind: "not"; rule: DependencyExpr };
+
+export interface DependencyRule {
+  id: string;
+  target: string;
+  scope?: { kind: "global" } | { kind: "per_correlation_key"; attr: string };
+  requires: DependencyExpr;
+  description?: string | null;
+}
 
 export interface CodeRef {
   file?: string | null;
@@ -34,6 +60,7 @@ export interface EdgeSpec {
   to_block: string;
   to_port: string;
   active: boolean;
+  boundary_contract?: BoundaryContract | null;
 }
 
 export interface VizScopeMeta {
@@ -52,6 +79,9 @@ export interface VizTopologyBlock {
   ports: string[];
   description?: string | null;
   code_ref?: CodeRef | null;
+  domain?: SystemDomain | null;
+  reality_binding?: RealityBinding | null;
+  signal_channel?: string | null;
 }
 
 export interface VizTopology {
@@ -68,6 +98,8 @@ export interface ModuleNode {
   direct_blocks: string[];
   description?: string | null;
   code_ref?: CodeRef | null;
+  domain?: SystemDomain | null;
+  reality_binding?: RealityBinding | null;
 }
 
 export interface VizBlockSnapshot {
@@ -192,4 +224,7 @@ export interface VizBundle {
   events: VizEventDelta[];
   kpi_series: KpiTimePoint[];
   verification?: VerificationReport | null;
+  dependencies?: DependencyRule[];
+  conformance?: ConformanceReport | null;
+  signal_contracts?: Record<string, BoundaryContract>;
 }

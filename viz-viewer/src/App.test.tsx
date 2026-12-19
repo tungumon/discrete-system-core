@@ -108,6 +108,61 @@ function makeAppBundle(): VizBundle {
 }
 
 describe("App viewer integration", () => {
+  it("switches all four views and highlights prerequisites with conformance evidence", () => {
+    const bundle = makeAppBundle();
+    Object.assign(bundle.topology.blocks[0], { kind: "signal", domain: "software", signal_channel: "crane_cmd" });
+    Object.assign(bundle.topology.blocks[1], {
+      kind: "await", domain: "physical", signal_channel: "crane_cmd",
+      reality_binding: { kind: "physical", asset_id: "CRANE-01" },
+    });
+    bundle.dependencies = [{
+      id: "interlock",
+      target: "sink",
+      requires: { kind: "all_of", rules: [
+        { kind: "step_completed", path: "ws1/proc" },
+        { kind: "signal_received", channel: "crane_cmd" },
+      ] },
+    }];
+    bundle.conformance = {
+      overall_status: "needs_human_review",
+      code_coverage_ratio: 1,
+      summary: { static_verified: 1, agent_verified: 1, human_verified: 0,
+        needs_human_review: 1, pending_physical_data: 1, drifted: 0, unanchored: 0 },
+      findings: [
+        { target: "src", tier: "static", status: "verified", message: "Found command handler" },
+        { target: "src", tier: "agent_semantic", status: "verified", message: "Reviewed command mapping" },
+        { target: "ws1/proc", tier: "human_visual", status: "needs_human_review", message: "Inspect crane timing" },
+      ],
+    };
+    render(<App initialBundle={bundle} />);
+    expect(screen.getByRole("button", { name: "Module" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("node-ws1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "System" }));
+    expect(screen.getByLabelText("Software domain")).toBeInTheDocument();
+    expect(screen.getByLabelText("Physical domain")).toBeInTheDocument();
+    expect(screen.getByTestId("edge-signal-src->ws1/proc")).toHaveAttribute("data-active", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Part" }));
+    expect(screen.getByTestId("node-ws1/proc")).toBeInTheDocument();
+    expect(screen.queryByTestId("node-ws1")).toBeNull();
+    expect(screen.queryByLabelText("Physical domain")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dependency" }));
+    expect(screen.getByRole("button", { name: "AND" })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("node-sink"));
+    expect(screen.getByTestId("edge-\u0000dependency/0->sink")).toHaveAttribute("data-highlighted", "true");
+    fireEvent.click(screen.getByTestId("node-ws1/proc"));
+    expect(screen.getByText("CRANE-01")).toBeInTheDocument();
+    expect(screen.getByText("Inspect crane timing")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("node-src"));
+    expect(screen.getByText("Reviewed command mapping")).toBeInTheDocument();
+    expect(screen.getByText("Found command handler")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Module" }));
+    expect(screen.getByTestId("node-ws1")).toBeInTheDocument();
+  });
+
   it("supports composite drill-down, breadcrumbs, and exact KPI inspection", () => {
     render(<App initialBundle={makeAppBundle()} />);
 

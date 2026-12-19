@@ -1,5 +1,6 @@
 import React from "react";
 import type { VizBundle } from "../types/vizBundle";
+import { conformanceBadge, findingsFor } from "../types/conformance";
 import type { VerificationReport } from "../types/verificationReport";
 import { computeModuleRollup, type ReplayState } from "../engine/replayEngine";
 
@@ -67,9 +68,32 @@ export const KpiPanel: React.FC<KpiPanelProps> = ({
       ? computeModuleRollup(state, bundle, selectedId)
       : null;
   const selectedPool = selectedKind === "pool" && selectedId ? state.pools[selectedId] : null;
+  const selectedMeta = selectedKind === "composite"
+    ? bundle.module_tree.find((module) => module.path === selectedId)
+    : bundle.topology.blocks.find((block) => block.path === selectedId);
+  const binding = selectedMeta?.reality_binding ?? (selectedMeta?.code_ref
+    ? { kind: "code" as const, ...selectedMeta.code_ref } : null);
+  const conformance = bundle.conformance;
+  const findings = selectedId ? findingsFor(conformance, selectedId) : [];
+  const evidence = conformance?.agent_audits?.filter((audit) => audit.target === selectedId) ?? [];
 
   return (
     <aside className="kpi-panel">
+      {conformance && (
+        <section className="verify-section" aria-label="Reality conformance">
+          <div className="verify-header">
+            <h3>Reality Conformance</h3>
+            <span className="verify-pill">{conformance.overall_status.replaceAll("_", " ")}</span>
+          </div>
+          <dl className="kpi-grid inspector-box">
+            <dt>Code coverage</dt><dd>{pct(conformance.code_coverage_ratio)}</dd>
+            <dt>Static / Agent / Human verified</dt>
+            <dd>{conformance.summary.static_verified} / {conformance.summary.agent_verified} / {conformance.summary.human_verified}</dd>
+            <dt>Needs human review</dt><dd>{conformance.summary.needs_human_review}</dd>
+            <dt>Drifted / unanchored</dt><dd>{conformance.summary.drifted} / {conformance.summary.unanchored}</dd>
+          </dl>
+        </section>
+      )}
       {verificationReport && (
         <section data-testid="verification-scorecard" className="verify-section">
           <div className="verify-header">
@@ -150,8 +174,47 @@ export const KpiPanel: React.FC<KpiPanelProps> = ({
       <h3>Selection Inspector</h3>
       <div className="inspector-box">
         {!selectedId && <p className="muted">Click any block, composite, or pool to inspect stats at t={state.tick}.</p>}
+        {(selectedMeta?.description || binding) && (
+          <div data-testid="code-ref-card" className="code-ref-card">
+            {selectedMeta?.description && <p className="req-desc">{selectedMeta.description}</p>}
+            {binding && <dl className="kpi-grid" aria-label="Reality binding">
+              {binding.kind === "code" && <>
+                {binding.file && <><dt>Code file</dt><dd><code>{binding.file}</code></dd></>}
+                {binding.symbol && <><dt>Symbol</dt><dd><code>{binding.symbol}</code></dd></>}
+                {binding.route_or_event && <><dt>Route / Event</dt><dd><code>{binding.route_or_event}</code></dd></>}
+                {binding.notes && <><dt>Notes</dt><dd>{binding.notes}</dd></>}
+              </>}
+              {binding.kind === "physical" && <>
+                <dt>Asset</dt><dd>{binding.asset_id}</dd>
+                {binding.telemetry_topic && <><dt>Telemetry</dt><dd><code>{binding.telemetry_topic}</code></dd></>}
+                {binding.calibration_notes && <><dt>Calibration</dt><dd>{binding.calibration_notes}</dd></>}
+              </>}
+              {binding.kind === "human" && <>
+                <dt>Role</dt><dd>{binding.role}</dd>
+                <dt>Procedure</dt><dd>{binding.sop_doc}</dd>
+                {binding.notes && <><dt>Notes</dt><dd>{binding.notes}</dd></>}
+              </>}
+            </dl>}
+          </div>
+        )}
+        {findings.length > 0 && (
+          <ul className="req-list" aria-label="Conformance findings">
+            {findings.map((finding, index) => (
+              <li key={index} className="req-item">
+                <span className={`verify-pill conformance-${finding.status}`}>{conformanceBadge(finding)}</span>
+                <p className="req-desc">{finding.message}</p>
+                {finding.file && <code>{finding.file}</code>}
+              </li>
+            ))}
+            {evidence.filter((audit) => audit.files_checked.length > 0).map((audit, index) => (
+              <li key={`files-${index}`} className="req-item">
+                <div className="req-desc">{audit.claim}</div>
+                {audit.files_checked.map((file, i) => <div key={i}><code>{file}</code></div>)}
+              </li>
+            ))}
+          </ul>
+        )}
         {selectedBlock && (() => {
-          const meta = bundle.topology.blocks.find((b) => b.path === selectedBlock.path);
           return (
             <>
               <dl className="kpi-grid">
@@ -168,24 +231,10 @@ export const KpiPanel: React.FC<KpiPanelProps> = ({
                 <dt>Down ratio</dt><dd>{pct(selectedBlock.down_ratio)}</dd>
                 <dt>Avg latency</dt><dd>{selectedBlock.latency_avg != null ? selectedBlock.latency_avg.toFixed(1) : "—"}</dd>
               </dl>
-              {(meta?.description || meta?.code_ref) && (
-                <div data-testid="code-ref-card" className="code-ref-card">
-                  {meta.description && <p className="req-desc">{meta.description}</p>}
-                  {meta.code_ref && (
-                    <dl className="kpi-grid">
-                      {meta.code_ref.file && (<><dt>Code file</dt><dd><code>{meta.code_ref.file}</code></dd></>)}
-                      {meta.code_ref.symbol && (<><dt>Symbol</dt><dd><code>{meta.code_ref.symbol}</code></dd></>)}
-                      {meta.code_ref.route_or_event && (<><dt>Route / Event</dt><dd><code>{meta.code_ref.route_or_event}</code></dd></>)}
-                      {meta.code_ref.notes && (<><dt>Notes</dt><dd>{meta.code_ref.notes}</dd></>)}
-                    </dl>
-                  )}
-                </div>
-              )}
             </>
           );
         })()}
         {selectedModule && (() => {
-          const meta = bundle.module_tree.find((m) => m.path === selectedModule.path);
           return (
             <>
               <dl className="kpi-grid">
@@ -198,19 +247,6 @@ export const KpiPanel: React.FC<KpiPanelProps> = ({
                 <dt>Avg OEE</dt><dd>{pct(selectedModule.avgOee)}</dd>
                 <dt>Max blocked ratio</dt><dd>{pct(selectedModule.maxBlockedRatio)}</dd>
               </dl>
-              {(meta?.description || meta?.code_ref) && (
-                <div data-testid="code-ref-card" className="code-ref-card">
-                  {meta.description && <p className="req-desc">{meta.description}</p>}
-                  {meta.code_ref && (
-                    <dl className="kpi-grid">
-                      {meta.code_ref.file && (<><dt>Code file</dt><dd><code>{meta.code_ref.file}</code></dd></>)}
-                      {meta.code_ref.symbol && (<><dt>Symbol</dt><dd><code>{meta.code_ref.symbol}</code></dd></>)}
-                      {meta.code_ref.route_or_event && (<><dt>Route / Event</dt><dd><code>{meta.code_ref.route_or_event}</code></dd></>)}
-                      {meta.code_ref.notes && (<><dt>Notes</dt><dd>{meta.code_ref.notes}</dd></>)}
-                    </dl>
-                  )}
-                </div>
-              )}
             </>
           );
         })()}

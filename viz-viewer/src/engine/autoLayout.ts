@@ -19,6 +19,8 @@ export interface LayoutEdge {
   toNode: string;
   rawKeys: string[];
   initiallyActive: boolean;
+  staticLink?: boolean;
+  boundaryLabel?: string;
 }
 
 export interface ScopeGraphLayout {
@@ -27,6 +29,7 @@ export interface ScopeGraphLayout {
   edges: LayoutEdge[];
   width: number;
   height: number;
+  lanes?: { label: string; y: number; height: number }[];
 }
 
 const NODE_W = 156;

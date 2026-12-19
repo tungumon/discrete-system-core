@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import type { VizBundle } from "./types/vizBundle";
+import type { DiagramView, VizBundle } from "./types/vizBundle";
 import {
   validateVerificationReport,
   type VerificationReport,
@@ -26,6 +26,7 @@ export const App: React.FC<AppProps> = ({
   const [urlError, setUrlError] = useState<string | null>(null);
   const [currentTick, setCurrentTick] = useState(initialBundle?.scope.start_tick ?? 0);
   const [currentModule, setCurrentModule] = useState("root");
+  const [view, setView] = useState<DiagramView>("module");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedKind, setSelectedKind] = useState<"block" | "composite" | "pool" | null>(null);
 
@@ -131,6 +132,8 @@ export const App: React.FC<AppProps> = ({
               bundle={bundle}
               state={replayState}
               currentModule={currentModule}
+              view={view}
+              onChangeView={setView}
               selectedId={selectedId}
               verificationReport={report}
               onSelect={(id, kind) => {
