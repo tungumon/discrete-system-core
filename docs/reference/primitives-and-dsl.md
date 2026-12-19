@@ -110,3 +110,12 @@ All runtime topology/configuration edits are validated incrementally and applied
 - `RuntimeCommand.swap_schedule(target, schedule, is_pool=False)`
 - `RuntimeCommand.swap_routing(block, port, routing)`
 - `RuntimeCommand.swap_discipline(block, discipline)`
+
+## Canonical Manufacturing Library (`des-manufacturing`) & Pulsed `TaktLine`
+
+All ready-made manufacturing blueprints live in the Rust `crates/des-manufacturing` crate and are wrapped in Python by `des_manufacturing`:
+
+- `Workstation`, `Buffer`, `AssemblyStation`, `QualityGate`, `ShiftWorkforce`
+- `ParallelStation` (Pattern A: shared queue + `RoutingPolicy` -> `N` parallel workstation lanes -> unified output)
+- `TaktLine` + `EndOfLineReworkBay` + `TaskGraph` (zero-polling pulsed assembly lines supporting `stop_and_fix`, `push_through` with `end_of_line_only` / `downstream_if_eligible` carryover, PERT `hard_precedence`, and `blocks_access` geometric/process constraints)
+

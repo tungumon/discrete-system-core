@@ -177,6 +177,7 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                     { "kind": "splitter", "ports": ["in", "out|<outputs>"], "time_advancing": false, "summary": "Zero-time lossless unpack or disassembly." },
                     { "kind": "seize", "ports": ["in", "out"], "time_advancing": false, "summary": "Zero-time ResourcePool acquisition." },
                     { "kind": "release", "ports": ["in", "out"], "time_advancing": false, "summary": "Zero-time ResourcePool release." },
+                    { "kind": "takt_line", "ports": ["in", "out", "exception?"], "time_advancing": true, "summary": "Zero-polling pulsed takt assembly line with Stop-and-Fix or Push-Through carryover and optional PERT TaskGraph constraints." },
                     { "kind": "composite", "ports": ["<external_ports>"], "time_advancing": false, "summary": "Instantiates a reusable CompositeBlueprint." }
                 ],
                 "manufacturing_library": [
@@ -184,7 +185,10 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                     { "name": "AssemblyStation", "package": "des_manufacturing", "ports": ["<recipe>", "out"] },
                     { "name": "Buffer", "package": "des_manufacturing", "ports": ["in", "out"] },
                     { "name": "QualityGate", "package": "des_manufacturing", "ports": ["in", "pass", "rework?"] },
-                    { "name": "ShiftWorkforce", "package": "des_manufacturing", "summary": "Pairs recurring shift/break/vacation Schedule with ResourcePool." }
+                    { "name": "ShiftWorkforce", "package": "des_manufacturing", "summary": "Pairs recurring shift/break/vacation Schedule with ResourcePool." },
+                    { "name": "ParallelStation", "package": "des_manufacturing", "ports": ["in", "out", "exception?"], "summary": "Pattern A: shared input queue routing across N parallel workstation lanes merged to a single output." },
+                    { "name": "TaktLine", "package": "des_manufacturing", "ports": ["in", "out", "exception?"], "summary": "Pulsed assembly line supporting StopAndFix and PushThrough (EndOfLineOnly | DownstreamIfEligible) with PERT TaskGraph constraints." },
+                    { "name": "EndOfLineReworkBay", "package": "des_manufacturing", "summary": "Optional end-of-line hospital bay attached to TaktLine to complete outstanding traveled work and teardown penalties." }
                 ],
                 "path_separator": "/"
             });

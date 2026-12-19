@@ -415,6 +415,7 @@ _HTML_TEMPLATE = """<!doctype html>
     splitter: "#ec4899",
     seize: "#14b8a6",
     release: "#06b6d4",
+    takt_line: "#0ea5e9",
     composite: "#6366f1",
   };
 
@@ -505,6 +506,7 @@ _HTML_TEMPLATE = """<!doctype html>
       case "splitter": return (k.mode && k.mode.mode) || "unpack";
       case "seize":
       case "release": return `pool=${k.pool} ×${k.units || 1}`;
+      case "takt_line": return `takt=${k.takt_time} · ${(k.stations || []).length} stn · ${(k.mode && k.mode.mode) || "stop_and_fix"}`;
       case "composite": return `blueprint: ${k.blueprint}`;
       default: return k.kind || "";
     }

@@ -257,3 +257,37 @@ def test_process_view_handles_dual_entry_cycles_and_disconnected_blocks():
     assert "json_str_test" in html
 
 
+def test_diagram_renders_parallel_station_and_takt_line():
+    from des_framework import Duration, Model, Sink, Source, render_diagram_html
+    from des_manufacturing import CarryoverPolicy, EndOfLineReworkBay, ParallelStation, TaktLine
+
+    ps = ParallelStation("CncBank", lanes=2, duration=20)
+    tl = TaktLine(
+        "FinalTakt",
+        takt_time=60,
+        stations=[{"id": "s1", "duration": 45}, {"id": "s2", "duration": 50}],
+        mode="push_through",
+        carryover=CarryoverPolicy.DOWNSTREAM_IF_ELIGIBLE,
+        eol_rework=EndOfLineReworkBay(capacity=1),
+    )
+    m = Model("parallel_and_takt_diagram")
+    m.add(Source("src", entity_type="Unit", interarrival=Duration(30)))
+    m.add(ps.instantiate("cnc"))
+    m.add(tl.instantiate("takt"))
+    m.add(Sink("sink"))
+    m.connect("src", "out", "cnc", "in")
+    m.connect("cnc", "out", "takt", "in")
+    m.connect("takt", "out", "sink", "in")
+
+    html_block = render_diagram_html(m, view="block")
+    assert "takt_line" in html_block
+    assert "CncBank" in html_block
+    assert "FinalTakt" in html_block
+
+    html_proc = render_diagram_html(m, view="process")
+    assert '"default_view": "process"' in html_proc
+    assert "bp:CncBank" in html_proc
+    assert "bp:FinalTakt" in html_proc
+
+
+

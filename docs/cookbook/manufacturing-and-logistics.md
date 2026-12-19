@@ -90,3 +90,77 @@ assert sim.rejected_commands() == []
 assert sim.block_kpis("line_a/proc")["exits"] > 0
 assert sim.block_kpis("line_b/proc")["exits"] > 0
 ```
+
+## Pattern 3: Parallel Station Bank (Pattern A)
+
+`ParallelStation` (backed by Rust `crates/des-manufacturing`) routes incoming entities across `N` parallel lanes via a configurable `RoutingPolicy` (default `ShortestQueue`) and merges all lane outputs to a single `out` port.
+
+```python
+from des_framework import Duration, Model, RoutingPolicy, Sink, Source
+from des_manufacturing import ParallelStation
+
+cnc_bank = ParallelStation(
+    "CncBank",
+    lanes=3,
+    duration=30,
+    routing=RoutingPolicy.shortest_queue(),
+)
+
+m = Model("parallel_cnc")
+m.add(Source("src", entity_type="Part", interarrival=Duration(10), max_entities=6))
+m.add(cnc_bank.instantiate("cnc"))
+m.add(Sink("sink"))
+m.connect("src", "out", "cnc", "in")
+m.connect("cnc", "out", "sink", "in")
+
+sim = m.build().run(until=100, seed=1)
+assert sim.sink_count("sink") == 6
+assert sim.polling_events_count() == 0
+```
+
+## Pattern 4: Pulsed Takt Line with PERT Constraints & End-of-Line Rework
+
+`TaktLine` coordinates synchronous multi-station pulsing with zero polling, supporting `stop_and_fix` (reactive Andon hold) and `push_through` (`end_of_line_only` or `downstream_if_eligible` carryover). Attach a `TaskGraph` to enforce developer-defined PERT precedences and geometric/process access locks (`force_stop_and_fix`, `teardown_penalty`, or `route_to_exception`).
+
+```python
+from des_framework import Duration, Model, Sink, Source
+from des_manufacturing import (
+    CarryoverPolicy,
+    EndOfLineReworkBay,
+    TaktLine,
+    TaskGraph,
+    ViolationPolicy,
+)
+
+tg = (
+    TaskGraph()
+    .task("wiring", station="s1", duration=80)
+    .task("panel", station="s2", duration=30)
+    .blocks_access("panel", "wiring", on_violation=ViolationPolicy.teardown_penalty(25))
+)
+
+final_line = TaktLine(
+    "FinalAssembly",
+    takt_time=60,
+    stations=["s1", "s2"],
+    mode="push_through",
+    carryover=CarryoverPolicy.END_OF_LINE_ONLY,
+    task_graph=tg,
+    eol_rework=EndOfLineReworkBay(capacity=2),
+)
+
+m = Model("takt_factory")
+m.add(Source("src", entity_type="Car", interarrival=Duration(60), max_entities=2))
+m.add(final_line.instantiate("line"))
+m.add(Sink("sink"))
+m.connect("src", "out", "line", "in")
+m.connect("line", "out", "sink", "in")
+
+sim = m.build().run(until=400, seed=1)
+assert sim.sink_count("sink") == 2
+tk = sim.all_kpis()["takt_lines"]["line/takt"]
+assert tk["constraint_violations"] == 2
+assert tk["eol_rework_ticks"] == 90
+assert sim.polling_events_count() == 0
+```
+
