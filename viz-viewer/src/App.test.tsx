@@ -125,5 +125,42 @@ describe("App viewer integration", () => {
     // Breadcrumb jumps back to root.
     fireEvent.click(screen.getByRole("button", { name: "root" }));
     expect(screen.getByTestId("node-ws1")).toBeInTheDocument();
+
+    // Clicking composite node inspects module rollup KPIs.
+    fireEvent.click(screen.getByTestId("node-ws1"));
+    expect(screen.getByText("Composite")).toBeInTheDocument();
+
+    // Clicking resource pool inspects pool stats.
+    fireEvent.click(screen.getByRole("button", { name: /global::ops/i }));
+    expect(screen.getByText("Pool")).toBeInTheDocument();
+
+    // Jump to tick 50 updates scrubber readout and toggles edge inactive.
+    const jumpInput = screen.getByLabelText("Jump to tick");
+    fireEvent.change(jumpInput, { target: { value: "50" } });
+    fireEvent.submit(jumpInput.closest("form")!);
+    expect(screen.getByText(/t = 50 \/ 100/)).toBeInTheDocument();
+    expect(screen.getByTestId("edge-src->ws1")).toHaveAttribute("data-active", "false");
+
+    // Zoom controls & Reset.
+    fireEvent.click(screen.getByRole("button", { name: "+" }));
+    expect(screen.getByText("115%")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "-" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByText("100%")).toBeInTheDocument();
+  });
+
+  it("renders empty state and surfaces URL loader HTTP errors in alert banner", async () => {
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () => ({ ok: false, status: 404 })) as unknown as typeof fetch;
+    try {
+      render(<App />);
+      expect(screen.getByText(/Level 2 Replay Viewer/i)).toBeInTheDocument();
+      const urlInput = screen.getByPlaceholderText(/Load bundle URL/i);
+      fireEvent.change(urlInput, { target: { value: "https://example.test/missing.desviz.json" } });
+      fireEvent.submit(urlInput.closest("form")!);
+      expect(await screen.findByRole("alert")).toHaveTextContent("HTTP 404");
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

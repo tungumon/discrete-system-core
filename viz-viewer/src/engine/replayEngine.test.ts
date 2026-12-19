@@ -113,4 +113,23 @@ describe("replayEngine", () => {
     expect(at495k.activeEdges.has("src:out->alt:in")).toBe(true);
     expect(at495k.entities.some((e) => e.entity_id === 42 && e.block === "alt")).toBe(true);
   });
+
+  it("handles validateBundle errors and entity lifecycle + exception deltas", () => {
+    expect(() => validateBundle(null)).toThrow(/JSON object/);
+    expect(() => validateBundle({ schema_version: "1.0.0" })).toThrow(/topology/);
+    expect(() =>
+      validateBundle({ schema_version: "1.0.0", topology: { blocks: [], edges: [], pools: [] } }),
+    ).toThrow(/keyframes/);
+
+    const bundle = makeLargeBundle();
+    bundle.events.push(
+      { kind: "entity_created", tick: 494600, entity_id: 99, entity_type: "Kit", block: "src" },
+      { kind: "entity_exited", tick: 494700, entity_id: 42, block: "alt" },
+      { kind: "exception_raised", tick: 494800, block: "proc", code: "JAM", message: "belt jam" },
+    );
+    const st = seekToTick(bundle, 494900);
+    expect(st.entities.some((e) => e.entity_id === 99)).toBe(true);
+    expect(st.entities.some((e) => e.entity_id === 42)).toBe(false);
+    expect(st.recentExceptions.some((ex) => ex.code === "JAM")).toBe(true);
+  });
 });
