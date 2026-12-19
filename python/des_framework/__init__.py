@@ -16,6 +16,7 @@ from .availability import (
 )
 from .blocks import Combiner, CompositeInstance, Processor, Queue, Release, Seize, Sink, Source, Splitter
 from .blueprint import CompositeBlueprint
+from .diagram import build_process_view, export_diagram, render_diagram_html
 from .errors import ValidationError
 from .expr import (
     Duration,
@@ -91,9 +92,11 @@ __all__ = [
     "ValidationError",
     "bernoulli",
     "block",
+    "build_process_view",
     "clamp",
     "entity",
     "exponential",
+    "export_diagram",
     "global_",
     "if_",
     "lit",
@@ -105,6 +108,7 @@ __all__ = [
     "now",
     "pool",
     "port",
+    "render_diagram_html",
     "triangular",
     "uniform",
     "validate_ir_json",

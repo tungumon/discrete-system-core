@@ -78,6 +78,27 @@ class CompiledModel(metaclass=SealedMeta):
         sim.run_until(int(until))
         return sim
 
+    def export_diagram(
+        self,
+        output_path: Any,
+        *,
+        include_validation: bool = True,
+        title: str | None = None,
+        view: str = "block",
+        max_revisits: int = 2,
+    ) -> Any:
+        """Write a self-contained static HTML architecture diagram to ``output_path``."""
+        from .diagram import export_diagram
+
+        return export_diagram(
+            self,
+            output_path,
+            include_validation=include_validation,
+            title=title,
+            view=view,
+            max_revisits=max_revisits,
+        )
+
 
 class Model(metaclass=SealedMeta):
     """Mutable authoring builder that compiles into an immutable :class:`CompiledModel`."""
@@ -209,3 +230,24 @@ class Model(metaclass=SealedMeta):
     def build(self) -> CompiledModel:
         """Validate and compile into an immutable :class:`CompiledModel`."""
         return CompiledModel(self.to_ir_json())
+
+    def export_diagram(
+        self,
+        output_path: Any,
+        *,
+        include_validation: bool = True,
+        title: str | None = None,
+        view: str = "block",
+        max_revisits: int = 2,
+    ) -> Any:
+        """Write a self-contained static HTML architecture diagram to ``output_path``."""
+        from .diagram import export_diagram
+
+        return export_diagram(
+            self,
+            output_path,
+            include_validation=include_validation,
+            title=title,
+            view=view,
+            max_revisits=max_revisits,
+        )
