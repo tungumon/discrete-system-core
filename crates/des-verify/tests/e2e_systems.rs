@@ -1,9 +1,15 @@
-//! End-to-end process design & formal verification examples across 4 domains:
+//! End-to-end process design & formal verification examples across 10 diverse systems:
 //!
 //! 1. **Cloud Web API & Database Stack** (`des-software`: `CacheLayer`, `AppService`, `Database`)
 //! 2. **LLM Inference Serving Pipeline** (`des-software` + `ResourcePool` GPU right-sizing via `parameter_sweep`)
 //! 3. **Contract Approval & Compliance Workflow** (`des-workflow`: `HumanTask`, `ApprovalGate` with rework loop)
 //! 4. **Precision Manufacturing & Quality Line** (`des-manufacturing`: `Workstation`, `Buffer`, `QualityGate` with rework loop)
+//! 5. **API Gateway, Rate Limiter & Load-Balanced Cluster** (`des-software`: `RateLimiter`, `LoadBalancer`)
+//! 6. **Event-Driven Message Broker with Retries & DLQ** (`des-software`: `MessageBroker` retry storm & consumer scaling)
+//! 7. **Real-Time Telemetry Stream Processor** (`des-software`: `StreamProcessor` micro-batching & worker scaling)
+//! 8. **Customer Support Priority Triage Desk** (`des-workflow`: `PriorityTriage` + VIP/Standard `HumanTask` SLAs)
+//! 9. **Hospital Emergency Room Doctor Pool Right-Sizing** (healthcare operations + `parameter_sweep`)
+//! 10. **Warehouse Order-Fulfillment & Pallet Batching** (`des-manufacturing`: `ParallelStation` + `des-workflow`: `BatchStep`)
 //!
 //! Every test builds a realistic system, defines explicit user requirements (`RequirementsSpec`),
 //! verifies the baseline, diagnoses bottlenecks, tests redesigns, and asserts formal verdicts.
@@ -14,15 +20,22 @@ use std::collections::BTreeMap;
 use des_ir::{
     BlockHooks, BlockKind, BlockSpec, ComparisonOp, CompositeBlueprint, EdgeSpec, Expr, ModelIR,
     PortSpec, ReplicationRule, Requirement, RequirementMetric, RequirementSeverity,
-    RequirementTarget, RequirementsSpec, ResourcePoolSpec, SweepTarget, TransitionPolicy,
-    VerificationReport, VerificationStatus,
+    RequirementTarget, RequirementsSpec, ResourcePoolSpec, RoutingPolicy, SweepTarget,
+    TransitionPolicy, VerificationReport, VerificationStatus,
 };
-use des_manufacturing::{BufferBuilder, QualityGateBuilder, WorkstationBuilder};
-use des_software::{AppServiceBuilder, CacheLayerBuilder, DatabaseBuilder};
+use des_manufacturing::{
+    BufferBuilder, ParallelStationBuilder, QualityGateBuilder, WorkstationBuilder,
+};
+use des_software::{
+    AppServiceBuilder, CacheLayerBuilder, DatabaseBuilder, LoadBalancerBuilder,
+    MessageBrokerBuilder, RateLimiterBuilder, StreamProcessorBuilder,
+};
 use des_verify::{
     compare_scenarios, parameter_sweep, verify_requirements, ScenarioCandidate, VerificationConfig,
 };
-use des_workflow::{ApprovalGateBuilder, HumanTaskBuilder};
+use des_workflow::{
+    ApprovalGateBuilder, BatchStepBuilder, HumanTaskBuilder, PriorityTriageBuilder,
+};
 
 fn composite_block(id: &str, bp: &CompositeBlueprint) -> BlockSpec {
     BlockSpec {
@@ -775,4 +788,1064 @@ fn e2e_manufacturing_machining_line_diagnoses_bottleneck_and_verifies_upgrade() 
     assert_eq!(cmp.baseline.overall_status, VerificationStatus::Fail);
     assert_eq!(cmp.candidates[0].overall_status, VerificationStatus::Pass);
     assert_eq!(cmp.recommended_scenario, "upgrade_2_lasers");
+}
+
+// ============================================================================
+// System 5: Software — API Gateway, Rate Limiter & Load-Balanced Cluster
+// ============================================================================
+
+fn build_gateway_lb_cluster(name: &str, max_in_flight: u32, backends: usize) -> ModelIR {
+    // Tick unit: 1 tick = 1 millisecond.
+    // Traffic: 250 req/s (1 request every 4ms). Each backend takes 12ms -> needs > 3.0 backends.
+    let limiter = RateLimiterBuilder::new("EdgeLimiter", max_in_flight)
+        .check_latency(Expr::lit_duration(1))
+        .build();
+    let lb = LoadBalancerBuilder::new("PaymentCluster", backends, Expr::lit_duration(12))
+        .routing(RoutingPolicy::ShortestQueue)
+        .build();
+
+    let mut blueprints = BTreeMap::new();
+    for bp in [&limiter, &lb] {
+        blueprints.insert(bp.name.clone(), bp.clone());
+    }
+
+    ModelIR {
+        schema_version: des_ir::SCHEMA_VERSION.to_string(),
+        name: name.to_string(),
+        calendar_anchor: None,
+        entity_schemas: BTreeMap::new(),
+        variables: vec![],
+        pools: vec![],
+        schedules: vec![],
+        blueprints,
+        blocks: vec![
+            BlockSpec {
+                id: "traffic".to_string(),
+                kind: BlockKind::Source {
+                    entity_type: "ApiCall".to_string(),
+                    interarrival: Expr::lit_duration(4),
+                    max_entities: None,
+                    batch_size: 1,
+                    initial_attrs: BTreeMap::new(),
+                },
+                ports: vec![PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            composite_block("limiter", &limiter),
+            composite_block("lb", &lb),
+            BlockSpec {
+                id: "served".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "throttled".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+        ],
+        edges: vec![
+            edge("traffic", "out", "limiter", "in"),
+            edge("limiter", "accepted", "lb", "in"),
+            edge("limiter", "rejected", "throttled", "in"),
+            edge("lb", "out", "served", "in"),
+        ],
+        scheduled_commands: vec![],
+    }
+}
+
+#[test]
+fn e2e_software_gateway_rate_limiter_and_load_balanced_cluster() {
+    // Baseline: 2 backends can only handle 166 req/s against 250 req/s traffic -> saturation.
+    let baseline = build_gateway_lb_cluster("gw_baseline_2_backends", 8, 2);
+    let scale_4 = build_gateway_lb_cluster("gw_scale_4_backends", 8, 4);
+    let scale_5 = build_gateway_lb_cluster("gw_scale_5_backends", 12, 5);
+
+    let spec = RequirementsSpec {
+        name: "payment_gateway_sla".to_string(),
+        description: Some(
+            "250 req/s Payment Gateway: p95 <= 25ms across all seeds, >= 450 served in 2s, <= 5 throttled"
+                .to_string(),
+        ),
+        requirements: vec![
+            Requirement {
+                id: "REQ-GW-P95".to_string(),
+                description: "p95 served latency <= 25ms".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "served".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeP95,
+                op: ComparisonOp::Lte,
+                target_value: 25.0,
+                tolerance: None,
+                replication: ReplicationRule::AllSeeds,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-GW-THRU".to_string(),
+                description: "At least 450 requests served in 2000ms".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "served".to_string(),
+                },
+                metric: RequirementMetric::Exits,
+                op: ComparisonOp::Gte,
+                target_value: 450.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-GW-REJECT".to_string(),
+                description: "At most 5 requests throttled by rate limiter".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "throttled".to_string(),
+                },
+                metric: RequirementMetric::Exits,
+                op: ComparisonOp::Lte,
+                target_value: 5.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+        ],
+    };
+
+    let cfg = VerificationConfig::multi_seed(2000, 3);
+    let base_rep = verify_requirements(&baseline, &spec, &cfg);
+    print_report("SYSTEM 5A: API Gateway & Load Balancer (Baseline 2 Backends)", &base_rep);
+    assert_eq!(base_rep.overall_status, VerificationStatus::Fail);
+    assert!(
+        base_rep.bottlenecks.iter().any(|b| b.path.starts_with("lb/")),
+        "expected LB backend bottleneck in {:?}",
+        base_rep.bottlenecks
+    );
+
+    let cmp = compare_scenarios(
+        "baseline_2_backends",
+        &baseline,
+        &[
+            ScenarioCandidate {
+                name: "scale_4_backends".to_string(),
+                model: scale_4,
+            },
+            ScenarioCandidate {
+                name: "scale_5_backends".to_string(),
+                model: scale_5,
+            },
+        ],
+        &spec,
+        &cfg,
+    );
+    println!(
+        "\n>>> SYSTEM 5 Scenario Comparison: recommended = '{}' (baseline={:?}, scale_4={:?}, scale_5={:?})",
+        cmp.recommended_scenario,
+        cmp.baseline.overall_status,
+        cmp.candidates[0].overall_status,
+        cmp.candidates[1].overall_status
+    );
+
+    assert_eq!(cmp.baseline.overall_status, VerificationStatus::Fail);
+    assert_eq!(cmp.candidates[0].overall_status, VerificationStatus::Pass);
+    assert_eq!(cmp.candidates[1].overall_status, VerificationStatus::Pass);
+}
+
+// ============================================================================
+// System 6: Software — Event-Driven Message Broker with Retries & DLQ
+// ============================================================================
+
+fn build_message_broker_pipeline(name: &str, consumers: u32, fail_prob: f64) -> ModelIR {
+    // Tick unit: 1 tick = 1 millisecond.
+    // 100 msg/s (interarrival 10ms), 25ms per consumer attempt, up to 2 retries.
+    // At fail_prob = 0.25, expected attempts = 1.3125 -> effective load ~3.28 consumers.
+    let broker = MessageBrokerBuilder::new("OrderEvents", consumers, Expr::lit_duration(25))
+        .retry_policy(fail_prob, 2)
+        .build();
+
+    let mut blueprints = BTreeMap::new();
+    blueprints.insert(broker.name.clone(), broker.clone());
+
+    ModelIR {
+        schema_version: des_ir::SCHEMA_VERSION.to_string(),
+        name: name.to_string(),
+        calendar_anchor: None,
+        entity_schemas: BTreeMap::new(),
+        variables: vec![],
+        pools: vec![],
+        schedules: vec![],
+        blueprints,
+        blocks: vec![
+            BlockSpec {
+                id: "producers".to_string(),
+                kind: BlockKind::Source {
+                    entity_type: "OrderEvent".to_string(),
+                    interarrival: Expr::lit_duration(10),
+                    max_entities: None,
+                    batch_size: 1,
+                    initial_attrs: BTreeMap::new(),
+                },
+                ports: vec![PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            composite_block("broker", &broker),
+            BlockSpec {
+                id: "acked".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "dlq".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+        ],
+        edges: vec![
+            edge("producers", "out", "broker", "in"),
+            edge("broker", "out", "acked", "in"),
+            edge("broker", "dlq", "dlq", "in"),
+        ],
+        scheduled_commands: vec![],
+    }
+}
+
+#[test]
+fn e2e_software_message_broker_retry_storm_and_dlq_verification() {
+    let baseline = build_message_broker_pipeline("mq_baseline_2c_25pct", 2, 0.25);
+    let scale_4 = build_message_broker_pipeline("mq_scale_4c_25pct", 4, 0.25);
+    let scale_4_fix = build_message_broker_pipeline("mq_scale_4c_5pct", 4, 0.05);
+
+    let spec = RequirementsSpec {
+        name: "order_events_broker_sla".to_string(),
+        description: Some(
+            "100 msg/s OrderEvents broker: p95 <= 120ms across seeds, >= 175 acked in 2s, <= 10 DLQ"
+                .to_string(),
+        ),
+        requirements: vec![
+            Requirement {
+                id: "REQ-MQ-P95".to_string(),
+                description: "p95 message delivery latency <= 120ms".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "acked".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeP95,
+                op: ComparisonOp::Lte,
+                target_value: 120.0,
+                tolerance: None,
+                replication: ReplicationRule::AllSeeds,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-MQ-THRU".to_string(),
+                description: "At least 175 messages acknowledged in 2000ms".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "acked".to_string(),
+                },
+                metric: RequirementMetric::Exits,
+                op: ComparisonOp::Gte,
+                target_value: 175.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-MQ-DLQ".to_string(),
+                description: "At most 10 messages sent to DLQ".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "dlq".to_string(),
+                },
+                metric: RequirementMetric::Exits,
+                op: ComparisonOp::Lte,
+                target_value: 10.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+        ],
+    };
+
+    let cfg = VerificationConfig::multi_seed(2000, 3);
+    let base_rep = verify_requirements(&baseline, &spec, &cfg);
+    print_report("SYSTEM 6A: Message Broker with Retries (Baseline 2 Consumers)", &base_rep);
+    assert_eq!(base_rep.overall_status, VerificationStatus::Fail);
+    assert!(
+        base_rep
+            .bottlenecks
+            .iter()
+            .any(|b| b.path.starts_with("broker/")),
+        "expected broker bottleneck in {:?}",
+        base_rep.bottlenecks
+    );
+
+    let cmp = compare_scenarios(
+        "baseline_2c_25pct",
+        &baseline,
+        &[
+            ScenarioCandidate {
+                name: "scale_4c_25pct".to_string(),
+                model: scale_4,
+            },
+            ScenarioCandidate {
+                name: "scale_4c_5pct".to_string(),
+                model: scale_4_fix,
+            },
+        ],
+        &spec,
+        &cfg,
+    );
+    println!(
+        "\n>>> SYSTEM 6 Scenario Comparison: recommended = '{}' (baseline={:?}, scale_4c_25pct={:?}, scale_4c_5pct={:?})",
+        cmp.recommended_scenario,
+        cmp.baseline.overall_status,
+        cmp.candidates[0].overall_status,
+        cmp.candidates[1].overall_status
+    );
+
+    assert_eq!(cmp.baseline.overall_status, VerificationStatus::Fail);
+    // Scaling consumers alone fixes latency, but 25% failure rate still violates the DLQ budget.
+    assert_eq!(cmp.candidates[0].overall_status, VerificationStatus::Fail);
+    assert_eq!(cmp.candidates[1].overall_status, VerificationStatus::Pass);
+    assert_eq!(cmp.recommended_scenario, "scale_4c_5pct");
+}
+
+// ============================================================================
+// System 7: Software — Real-Time Telemetry Stream Processor (Micro-Batching)
+// ============================================================================
+
+fn build_telemetry_stream(name: &str, workers: u32, batch_latency_ms: u64) -> ModelIR {
+    // Tick unit: 1 tick = 1 millisecond.
+    // 200 events/s (1 every 5ms), micro-batch of 4 -> 50 batches/s (1 batch every 20ms).
+    let stream = StreamProcessorBuilder::new(
+        "TelemetryIngest",
+        4,
+        Expr::lit_duration(batch_latency_ms),
+    )
+    .concurrency(workers)
+    .build();
+
+    let mut blueprints = BTreeMap::new();
+    blueprints.insert(stream.name.clone(), stream.clone());
+
+    ModelIR {
+        schema_version: des_ir::SCHEMA_VERSION.to_string(),
+        name: name.to_string(),
+        calendar_anchor: None,
+        entity_schemas: BTreeMap::new(),
+        variables: vec![],
+        pools: vec![],
+        schedules: vec![],
+        blueprints,
+        blocks: vec![
+            BlockSpec {
+                id: "sensors".to_string(),
+                kind: BlockKind::Source {
+                    entity_type: "TelemetryEvent".to_string(),
+                    interarrival: Expr::lit_duration(5),
+                    max_entities: None,
+                    batch_size: 1,
+                    initial_attrs: BTreeMap::new(),
+                },
+                ports: vec![PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            composite_block("stream", &stream),
+            BlockSpec {
+                id: "lake".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+        ],
+        edges: vec![
+            edge("sensors", "out", "stream", "in"),
+            edge("stream", "out", "lake", "in"),
+        ],
+        scheduled_commands: vec![],
+    }
+}
+
+#[test]
+fn e2e_software_telemetry_stream_processor_micro_batch_verification() {
+    // Baseline: 1 worker @ 30ms/batch -> max 33.3 batches/s < 50 batches/s -> unbounded lag!
+    let baseline = build_telemetry_stream("stream_baseline_1w_30ms", 1, 30);
+    let scale_2w = build_telemetry_stream("stream_scale_2w_30ms", 2, 30);
+    let fast_2w = build_telemetry_stream("stream_fast_2w_15ms", 2, 15);
+
+    let spec = RequirementsSpec {
+        name: "telemetry_stream_sla".to_string(),
+        description: Some(
+            "200 events/s Telemetry Stream: p95 <= 60ms, mean <= 50ms, >= 360 events ingested in 2s"
+                .to_string(),
+        ),
+        requirements: vec![
+            Requirement {
+                id: "REQ-STR-P95".to_string(),
+                description: "p95 ingestion latency <= 60ms".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "lake".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeP95,
+                op: ComparisonOp::Lte,
+                target_value: 60.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-STR-AVG".to_string(),
+                description: "Mean ingestion latency <= 50ms".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "lake".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeAvg,
+                op: ComparisonOp::Lte,
+                target_value: 50.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-STR-THRU".to_string(),
+                description: "At least 360 telemetry events ingested in 2000ms".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "lake".to_string(),
+                },
+                metric: RequirementMetric::Exits,
+                op: ComparisonOp::Gte,
+                target_value: 360.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+        ],
+    };
+
+    let cfg = VerificationConfig::single_seed(2000, 0);
+    let base_rep = verify_requirements(&baseline, &spec, &cfg);
+    print_report("SYSTEM 7A: Telemetry Stream Processor (Baseline 1 Worker)", &base_rep);
+    assert_eq!(base_rep.overall_status, VerificationStatus::Fail);
+    assert!(
+        base_rep
+            .bottlenecks
+            .iter()
+            .any(|b| b.path.starts_with("stream/")),
+        "expected stream processor bottleneck in {:?}",
+        base_rep.bottlenecks
+    );
+
+    let cmp = compare_scenarios(
+        "baseline_1w_30ms",
+        &baseline,
+        &[
+            ScenarioCandidate {
+                name: "scale_2w_30ms".to_string(),
+                model: scale_2w,
+            },
+            ScenarioCandidate {
+                name: "fast_2w_15ms".to_string(),
+                model: fast_2w,
+            },
+        ],
+        &spec,
+        &cfg,
+    );
+    println!(
+        "\n>>> SYSTEM 7 Scenario Comparison: recommended = '{}' (baseline={:?}, scale_2w_30ms={:?}, fast_2w_15ms={:?})",
+        cmp.recommended_scenario,
+        cmp.baseline.overall_status,
+        cmp.candidates[0].overall_status,
+        cmp.candidates[1].overall_status
+    );
+
+    assert_eq!(cmp.baseline.overall_status, VerificationStatus::Fail);
+    assert_eq!(cmp.candidates[0].overall_status, VerificationStatus::Pass);
+    assert_eq!(cmp.candidates[1].overall_status, VerificationStatus::Pass);
+    assert_eq!(cmp.recommended_scenario, "fast_2w_15ms");
+}
+
+// ============================================================================
+// System 8: Business Workflow — Customer Support Priority Triage Desk
+// ============================================================================
+
+fn build_support_triage_desk(name: &str, vip_agents: u32, std_agents: u32) -> ModelIR {
+    // Tick unit: 1 tick = 1 minute. 8-hour shift = 480 minutes.
+    // VIP tickets every 20 min (12 min handle -> 0.6 agent load).
+    // Standard tickets every 8 min (18 min handle -> 2.25 agent load -> needs >= 3 agents).
+    let triage = PriorityTriageBuilder::new("SupportTriage", Expr::lit_duration(2))
+        .urgent_attr("urgent")
+        .build();
+    let vip_desk = HumanTaskBuilder::new("VipDesk", Expr::lit_duration(12))
+        .concurrency(vip_agents)
+        .build();
+    let std_desk = HumanTaskBuilder::new("StandardDesk", Expr::lit_duration(18))
+        .concurrency(std_agents)
+        .build();
+
+    let mut blueprints = BTreeMap::new();
+    for bp in [&triage, &vip_desk, &std_desk] {
+        blueprints.insert(bp.name.clone(), bp.clone());
+    }
+
+    let mut vip_attrs = BTreeMap::new();
+    vip_attrs.insert("urgent".to_string(), Expr::lit_bool(true));
+    let mut std_attrs = BTreeMap::new();
+    std_attrs.insert("urgent".to_string(), Expr::lit_bool(false));
+
+    ModelIR {
+        schema_version: des_ir::SCHEMA_VERSION.to_string(),
+        name: name.to_string(),
+        calendar_anchor: None,
+        entity_schemas: BTreeMap::new(),
+        variables: vec![],
+        pools: vec![],
+        schedules: vec![],
+        blueprints,
+        blocks: vec![
+            BlockSpec {
+                id: "vip_tickets".to_string(),
+                kind: BlockKind::Source {
+                    entity_type: "Ticket".to_string(),
+                    interarrival: Expr::lit_duration(20),
+                    max_entities: None,
+                    batch_size: 1,
+                    initial_attrs: vip_attrs,
+                },
+                ports: vec![PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "std_tickets".to_string(),
+                kind: BlockKind::Source {
+                    entity_type: "Ticket".to_string(),
+                    interarrival: Expr::lit_duration(8),
+                    max_entities: None,
+                    batch_size: 1,
+                    initial_attrs: std_attrs,
+                },
+                ports: vec![PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            composite_block("triage", &triage),
+            composite_block("vip_desk", &vip_desk),
+            composite_block("std_desk", &std_desk),
+            BlockSpec {
+                id: "vip_resolved".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "std_resolved".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+        ],
+        edges: vec![
+            edge("vip_tickets", "out", "triage", "in"),
+            edge("std_tickets", "out", "triage", "in"),
+            edge("triage", "expedite", "vip_desk", "in"),
+            edge("triage", "standard", "std_desk", "in"),
+            edge("vip_desk", "out", "vip_resolved", "in"),
+            edge("std_desk", "out", "std_resolved", "in"),
+        ],
+        scheduled_commands: vec![],
+    }
+}
+
+#[test]
+fn e2e_business_support_priority_triage_verifies_tiered_slas() {
+    let baseline = build_support_triage_desk("support_1vip_2std", 1, 2);
+    let add_1_std = build_support_triage_desk("support_1vip_3std", 1, 3);
+    let add_2_std = build_support_triage_desk("support_1vip_4std", 1, 4);
+
+    let spec = RequirementsSpec {
+        name: "support_desk_tiered_sla".to_string(),
+        description: Some(
+            "8-hour Support Shift: VIP p95 <= 25 min, Standard p95 <= 40 min, >= 54 standard tickets resolved"
+                .to_string(),
+        ),
+        requirements: vec![
+            Requirement {
+                id: "REQ-SUP-VIP-P95".to_string(),
+                description: "VIP ticket p95 resolution <= 25 min".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "vip_resolved".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeP95,
+                op: ComparisonOp::Lte,
+                target_value: 25.0,
+                tolerance: None,
+                replication: ReplicationRule::AllSeeds,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-SUP-STD-P95".to_string(),
+                description: "Standard ticket p95 resolution <= 40 min".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "std_resolved".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeP95,
+                op: ComparisonOp::Lte,
+                target_value: 40.0,
+                tolerance: None,
+                replication: ReplicationRule::AllSeeds,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-SUP-STD-THRU".to_string(),
+                description: "At least 54 standard tickets resolved in 8-hour shift".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "std_resolved".to_string(),
+                },
+                metric: RequirementMetric::Exits,
+                op: ComparisonOp::Gte,
+                target_value: 54.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+        ],
+    };
+
+    let cfg = VerificationConfig::multi_seed(480, 3);
+    let base_rep = verify_requirements(&baseline, &spec, &cfg);
+    print_report("SYSTEM 8A: Customer Support Triage (Baseline 1 VIP, 2 Std)", &base_rep);
+    assert_eq!(base_rep.overall_status, VerificationStatus::Fail);
+    assert!(
+        base_rep
+            .bottlenecks
+            .iter()
+            .any(|b| b.path.starts_with("std_desk/")),
+        "expected StandardDesk bottleneck in {:?}",
+        base_rep.bottlenecks
+    );
+
+    let cmp = compare_scenarios(
+        "baseline_1vip_2std",
+        &baseline,
+        &[
+            ScenarioCandidate {
+                name: "1vip_3std".to_string(),
+                model: add_1_std,
+            },
+            ScenarioCandidate {
+                name: "1vip_4std".to_string(),
+                model: add_2_std,
+            },
+        ],
+        &spec,
+        &cfg,
+    );
+    println!(
+        "\n>>> SYSTEM 8 Scenario Comparison: recommended = '{}' (baseline={:?}, 1vip_3std={:?}, 1vip_4std={:?})",
+        cmp.recommended_scenario,
+        cmp.baseline.overall_status,
+        cmp.candidates[0].overall_status,
+        cmp.candidates[1].overall_status
+    );
+
+    assert_eq!(cmp.baseline.overall_status, VerificationStatus::Fail);
+    assert_eq!(cmp.candidates[0].overall_status, VerificationStatus::Pass);
+    assert_eq!(cmp.candidates[1].overall_status, VerificationStatus::Pass);
+}
+
+// ============================================================================
+// System 9: Healthcare Operations — Hospital ER Doctor Pool Right-Sizing
+// ============================================================================
+
+fn build_hospital_er(doctors: u32) -> ModelIR {
+    // Tick unit: 1 tick = 1 minute. 12-hour shift = 720 minutes.
+    // Patients arrive every 10 min; triage nurse takes 5 min (2 nurses); doctor consult/treatment
+    // takes 28 min -> Little's Law: 2.8 doctors needed; <=85% utilization requires 4 doctors.
+    ModelIR {
+        schema_version: des_ir::SCHEMA_VERSION.to_string(),
+        name: format!("hospital_er_{doctors}_doctors"),
+        calendar_anchor: None,
+        entity_schemas: BTreeMap::new(),
+        variables: vec![],
+        pools: vec![ResourcePoolSpec {
+            name: "er_doctors".to_string(),
+            capacity: doctors,
+            schedule: None,
+            failures: vec![],
+            transition_policy: TransitionPolicy::default(),
+        }],
+        schedules: vec![],
+        blueprints: BTreeMap::new(),
+        blocks: vec![
+            BlockSpec {
+                id: "arrivals".to_string(),
+                kind: BlockKind::Source {
+                    entity_type: "Patient".to_string(),
+                    interarrival: Expr::lit_duration(10),
+                    max_entities: None,
+                    batch_size: 1,
+                    initial_attrs: BTreeMap::new(),
+                },
+                ports: vec![PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "triage_nurse".to_string(),
+                kind: BlockKind::Processor {
+                    capacity: 2,
+                    duration: Expr::lit_duration(5),
+                    schedule: None,
+                    failures: vec![],
+                    interrupt_policy: des_ir::InterruptPolicy::PauseAndResume,
+                },
+                ports: vec![PortSpec::input("in"), PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "waiting_room".to_string(),
+                kind: BlockKind::Queue {
+                    capacity: None,
+                    discipline: des_ir::QueueDiscipline::Fifo,
+                    timeout: None,
+                },
+                ports: vec![PortSpec::input("in"), PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "seize_doctor".to_string(),
+                kind: BlockKind::Seize {
+                    pool: "er_doctors".to_string(),
+                    units: 1,
+                    priority: 0,
+                },
+                ports: vec![PortSpec::input("in"), PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "consult_treat".to_string(),
+                kind: BlockKind::Processor {
+                    capacity: 16,
+                    duration: Expr::lit_duration(28),
+                    schedule: None,
+                    failures: vec![],
+                    interrupt_policy: des_ir::InterruptPolicy::PauseAndResume,
+                },
+                ports: vec![PortSpec::input("in"), PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "release_doctor".to_string(),
+                kind: BlockKind::Release {
+                    pool: "er_doctors".to_string(),
+                    units: 1,
+                },
+                ports: vec![PortSpec::input("in"), PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            BlockSpec {
+                id: "discharged".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+        ],
+        edges: vec![
+            edge("arrivals", "out", "triage_nurse", "in"),
+            edge("triage_nurse", "out", "waiting_room", "in"),
+            edge("waiting_room", "out", "seize_doctor", "in"),
+            edge("seize_doctor", "out", "consult_treat", "in"),
+            edge("consult_treat", "out", "release_doctor", "in"),
+            edge("release_doctor", "out", "discharged", "in"),
+        ],
+        scheduled_commands: vec![],
+    }
+}
+
+#[test]
+fn e2e_healthcare_hospital_er_doctor_pool_right_sizing_sweep() {
+    let baseline = build_hospital_er(2);
+    let spec = RequirementsSpec {
+        name: "hospital_er_shift_sla".to_string(),
+        description: Some(
+            "12-hour ER Shift: p95 door-to-discharge <= 45 min, >= 65 patients discharged, doctor util <= 85%"
+                .to_string(),
+        ),
+        requirements: vec![
+            Requirement {
+                id: "REQ-ER-P95".to_string(),
+                description: "p95 door-to-discharge time <= 45 min".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "discharged".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeP95,
+                op: ComparisonOp::Lte,
+                target_value: 45.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-ER-THRU".to_string(),
+                description: "At least 65 patients discharged in 12-hour shift".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "discharged".to_string(),
+                },
+                metric: RequirementMetric::Exits,
+                op: ComparisonOp::Gte,
+                target_value: 65.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-ER-UTIL".to_string(),
+                description: "ER doctor pool utilization <= 85% (burnout/surge headroom)".to_string(),
+                target: RequirementTarget::Pool {
+                    key: "er_doctors".to_string(),
+                },
+                metric: RequirementMetric::Utilization,
+                op: ComparisonOp::Lte,
+                target_value: 0.85,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+        ],
+    };
+
+    let cfg = VerificationConfig::single_seed(720, 0);
+    let sweep = parameter_sweep(
+        &baseline,
+        &SweepTarget::PoolCapacity {
+            pool: "er_doctors".to_string(),
+        },
+        &[2, 3, 4, 5],
+        &spec,
+        &cfg,
+    )
+    .expect("valid ER doctor pool sweep");
+
+    println!("\n=== SYSTEM 9: Hospital ER Doctor Staffing Sweep ===");
+    for pt in &sweep.points {
+        let p95 = pt
+            .lead_time_summary
+            .as_ref()
+            .and_then(|s| s.lead_time_p95)
+            .unwrap_or(0.0);
+        println!(
+            "  Doctors={} -> {:?} (must passed {}/{}, p95={:.1} min)",
+            pt.value,
+            pt.overall_status,
+            pt.summary.must_passed,
+            pt.summary.must_passed + pt.summary.must_failed,
+            p95
+        );
+    }
+    println!(
+        "  Minimum ER doctors meeting all SLAs: {:?}",
+        sweep.min_passing_value
+    );
+
+    assert_eq!(sweep.points[0].overall_status, VerificationStatus::Fail); // 2 doctors
+    assert_eq!(sweep.points[1].overall_status, VerificationStatus::Fail); // 3 doctors (>85% util)
+    assert_eq!(sweep.min_passing_value, Some(4)); // 4 doctors passes all SLAs
+}
+
+// ============================================================================
+// System 10: Logistics — Warehouse Order-Fulfillment & Pallet Batching Line
+// ============================================================================
+
+fn build_warehouse_fulfillment(name: &str, pack_lanes: usize) -> ModelIR {
+    // Tick unit: 1 tick = 1 minute. 8-hour shift = 480 minutes.
+    // Orders arrive every 3 min (~160/shift); packing takes 10 min -> needs > 3.33 lanes.
+    // Palletizer batches 4 orders per pallet and wraps in 6 min (1 pallet / 12 min -> 50% util).
+    let pack = ParallelStationBuilder::uniform("PackLanes", pack_lanes, Expr::lit_duration(10))
+        .routing(RoutingPolicy::ShortestQueue)
+        .build();
+    let palletize = BatchStepBuilder::new("Palletizer", 4, Expr::lit_duration(6))
+        .concurrency(1)
+        .build();
+
+    let mut blueprints = BTreeMap::new();
+    for bp in [&pack, &palletize] {
+        blueprints.insert(bp.name.clone(), bp.clone());
+    }
+
+    ModelIR {
+        schema_version: des_ir::SCHEMA_VERSION.to_string(),
+        name: name.to_string(),
+        calendar_anchor: None,
+        entity_schemas: BTreeMap::new(),
+        variables: vec![],
+        pools: vec![],
+        schedules: vec![],
+        blueprints,
+        blocks: vec![
+            BlockSpec {
+                id: "orders".to_string(),
+                kind: BlockKind::Source {
+                    entity_type: "Order".to_string(),
+                    interarrival: Expr::lit_duration(3),
+                    max_entities: None,
+                    batch_size: 1,
+                    initial_attrs: BTreeMap::new(),
+                },
+                ports: vec![PortSpec::output("out")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+            composite_block("pack", &pack),
+            composite_block("palletize", &palletize),
+            BlockSpec {
+                id: "shipped".to_string(),
+                kind: BlockKind::Sink,
+                ports: vec![PortSpec::input("in")],
+                hooks: BlockHooks::default(),
+                enabled: true,
+                layout: None,
+            },
+        ],
+        edges: vec![
+            edge("orders", "out", "pack", "in"),
+            edge("pack", "out", "palletize", "in"),
+            edge("palletize", "out", "shipped", "in"),
+        ],
+        scheduled_commands: vec![],
+    }
+}
+
+#[test]
+fn e2e_logistics_warehouse_parallel_pack_and_pallet_batching() {
+    // Baseline: 3 pack lanes saturate under 20 orders/hr load -> growing pack backlog.
+    let baseline = build_warehouse_fulfillment("wh_baseline_3_lanes", 3);
+    let scale_4 = build_warehouse_fulfillment("wh_scale_4_lanes", 4);
+    let scale_5 = build_warehouse_fulfillment("wh_scale_5_lanes", 5);
+
+    let spec = RequirementsSpec {
+        name: "warehouse_fulfillment_sla".to_string(),
+        description: Some(
+            "8-hour Warehouse Shift: p95 order-to-ship <= 35 min, mean <= 28 min, >= 145 orders shipped"
+                .to_string(),
+        ),
+        requirements: vec![
+            Requirement {
+                id: "REQ-WH-P95".to_string(),
+                description: "p95 order fulfillment time <= 35 min".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "shipped".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeP95,
+                op: ComparisonOp::Lte,
+                target_value: 35.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-WH-AVG".to_string(),
+                description: "Mean order fulfillment time <= 28 min".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "shipped".to_string(),
+                },
+                metric: RequirementMetric::LeadTimeAvg,
+                op: ComparisonOp::Lte,
+                target_value: 28.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+            Requirement {
+                id: "REQ-WH-THRU".to_string(),
+                description: "At least 145 orders shipped in 8-hour shift".to_string(),
+                target: RequirementTarget::Sink {
+                    path: "shipped".to_string(),
+                },
+                metric: RequirementMetric::Exits,
+                op: ComparisonOp::Gte,
+                target_value: 145.0,
+                tolerance: None,
+                replication: ReplicationRule::Mean,
+                severity: RequirementSeverity::Must,
+            },
+        ],
+    };
+
+    let cfg = VerificationConfig::single_seed(480, 0);
+    let base_rep = verify_requirements(&baseline, &spec, &cfg);
+    print_report("SYSTEM 10A: Warehouse Fulfillment (Baseline 3 Pack Lanes)", &base_rep);
+    assert_eq!(base_rep.overall_status, VerificationStatus::Fail);
+    assert!(
+        base_rep
+            .bottlenecks
+            .iter()
+            .any(|b| b.path.starts_with("pack/")),
+        "expected PackLanes bottleneck in {:?}",
+        base_rep.bottlenecks
+    );
+
+    let cmp = compare_scenarios(
+        "baseline_3_lanes",
+        &baseline,
+        &[
+            ScenarioCandidate {
+                name: "scale_4_lanes".to_string(),
+                model: scale_4,
+            },
+            ScenarioCandidate {
+                name: "scale_5_lanes".to_string(),
+                model: scale_5,
+            },
+        ],
+        &spec,
+        &cfg,
+    );
+    println!(
+        "\n>>> SYSTEM 10 Scenario Comparison: recommended = '{}' (baseline={:?}, scale_4_lanes={:?}, scale_5_lanes={:?})",
+        cmp.recommended_scenario,
+        cmp.baseline.overall_status,
+        cmp.candidates[0].overall_status,
+        cmp.candidates[1].overall_status
+    );
+
+    assert_eq!(cmp.baseline.overall_status, VerificationStatus::Fail);
+    assert_eq!(cmp.candidates[0].overall_status, VerificationStatus::Pass);
+    assert_eq!(cmp.candidates[1].overall_status, VerificationStatus::Pass);
 }
