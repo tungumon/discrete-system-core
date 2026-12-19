@@ -54,6 +54,7 @@ fn stdio_mcp_exposes_all_tools_validates_and_runs_models() {
         "des_list_blocks",
         "des_validate_model",
         "des_run_simulation",
+        "des_check_conformance",
     ] {
         assert!(names.contains(&expected), "missing MCP tool {expected}");
     }
@@ -193,6 +194,52 @@ fn stdio_mcp_exposes_all_tools_validates_and_runs_models() {
     drop(stdin);
     let status = child.wait().unwrap();
     assert!(status.success());
+}
+
+#[test]
+fn conformance_tool_embeds_evidence_and_passes_it_to_each_diagram_view() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let model = json!({
+        "name": "review",
+        "blocks": [{"id": "handler", "domain": "software", "kind": {"kind": "action"},
+            "ports": [{"name": "out", "direction": "output", "required": false}],
+            "reality_binding": {"kind": "code", "file": "crates/des-mcp/src/lib.rs", "symbol": "handle_json_rpc_line"}}],
+        "edges": [],
+        "dependencies": [{"id": "ready", "target": "handler",
+            "requires": {"kind": "expr_guard", "expr": {"op": "lit", "value": {"type": "bool", "value": true}}}}]
+    });
+    let call = |tool, arguments| {
+        let line = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": tool, "arguments": arguments}});
+        let response = des_mcp::handle_json_rpc_line(&line.to_string()).expect("JSON-RPC response");
+        let response: Value = serde_json::from_str(&response).expect("parse JSON-RPC response");
+        assert_eq!(response["result"]["isError"], false, "{response}");
+        serde_json::from_str::<Value>(
+            response["result"]["content"][0]["text"]
+                .as_str()
+                .expect("tool result"),
+        )
+        .expect("parse tool result")
+    };
+    let result = call(
+        "des_check_conformance",
+        json!({
+            "model": model, "repo_root": root, "include_viz": true,
+            "agent_audits": [{"target": "handler", "claim": "RPC routing reviewed", "tier": "agent_semantic",
+                "status": "verified", "files_checked": ["crates/des-mcp/src/lib.rs"], "rationale": "Reviewed tool routing"}]
+        }),
+    );
+    assert_eq!(result["report"]["overall_status"], "verified");
+    assert_eq!(result["viz_bundle"]["conformance"], result["report"]);
+    for view in ["system", "module", "part", "dependency"] {
+        let args = json!({"model": model, "view": view, "conformance": result["report"]});
+        let diagram = call("des_render_diagram", args.clone());
+        assert_eq!(diagram, call("des_render_diagram", args));
+        assert!(diagram["mermaid"]
+            .as_str()
+            .expect("diagram")
+            .contains("Agent Verified"));
+    }
 }
 
 #[test]

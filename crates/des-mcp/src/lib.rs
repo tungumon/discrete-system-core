@@ -10,11 +10,12 @@ use std::process::Command;
 
 use des_core::viz_recorder::VizConfig;
 use des_core::Simulation;
-use des_ir::{ModelIR, RequirementsSpec, SweepTarget, Tick, VerificationReport};
+use des_ir::{ConformanceReport, ModelIR, RequirementsSpec, SweepTarget, Tick, VerificationReport};
 use des_validator::validate_model;
 use des_verify::{
-    compare_scenarios, diagnose_bottlenecks, parameter_sweep, render_mermaid_diagram,
-    verify_requirements, verify_requirements_with_viz, ScenarioCandidate, VerificationConfig,
+    check_codebase_conformance, compare_scenarios, conformance_viz_bundle, diagnose_bottlenecks,
+    parameter_sweep, render_mermaid_view, verify_requirements, verify_requirements_with_viz,
+    DiagramView, ScenarioCandidate, VerificationConfig,
 };
 use serde_json::{json, Value};
 
@@ -94,7 +95,7 @@ fn tool_definitions() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "kind": { "type": "string", "enum": ["model_ir", "viz_bundle", "requirements_spec"], "default": "model_ir" }
+                    "kind": { "type": "string", "enum": ["model_ir", "viz_bundle", "requirements_spec", "conformance_report"], "default": "model_ir" }
                 }
             }
         },
@@ -145,6 +146,7 @@ fn tool_definitions() -> Value {
                     "num_seeds": { "type": "integer", "minimum": 1, "default": 1 },
                     "max_bottlenecks": { "type": "integer", "minimum": 1, "default": 5 },
                     "viz_bundle_path": { "type": "string", "description": "Optional file path to atomically write a combined VizBundle (with embedded verification report) for viz-viewer." },
+                    "viz_bundle": { "type": "boolean", "default": false },
                     "keyframe_interval": { "type": "integer", "minimum": 1, "default": 100 }
                 }
             }
@@ -214,14 +216,31 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "des_check_conformance",
+            "description": "Check model code anchors in a repository and combine them with semantic and domain review evidence.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["model", "repo_root"],
+                "properties": {
+                    "model": { "type": "object" },
+                    "repo_root": { "type": "string" },
+                    "agent_audits": { "type": "array", "items": { "type": "object" } },
+                    "include_viz": { "type": "boolean", "default": false }
+                }
+            }
+        },
+        {
             "name": "des_render_diagram",
-            "description": "Deterministically render a Mermaid flowchart LR diagram directly from a ModelIR, optionally annotated with code_ref traceability links and VerificationReport bottleneck/verdict highlights.",
+            "description": "Render a deterministic Mermaid system, module, part, or dependency view with optional evidence overlays.",
             "inputSchema": {
                 "type": "object",
                 "required": ["model"],
                 "properties": {
                     "model": { "type": "object" },
                     "verification": { "type": "object", "description": "Optional VerificationReport to highlight bottlenecks and sink verdicts." },
+                    "view": { "type": "string", "enum": ["system", "module", "part", "dependency"], "default": "module" },
+                    "scope_module": { "type": "string", "description": "Optional canonical module path." },
+                    "conformance": { "type": "object", "description": "Optional ConformanceReport with review evidence." },
                     "include_code_refs": { "type": "boolean", "default": true }
                 }
             }
@@ -263,6 +282,7 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                 "model_ir" => des_ir::model_ir_json_schema(),
                 "viz_bundle" => des_ir::viz_bundle_json_schema(),
                 "requirements_spec" => des_ir::requirements_spec_json_schema(),
+                "conformance_report" => des_ir::conformance_report_json_schema(),
                 other => return Ok(text_content(format!("Unknown schema kind: {other}"), true)),
             };
             Ok(text_content(schema, false))
@@ -278,6 +298,10 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                     { "kind": "splitter", "ports": ["in", "out|<outputs>"], "time_advancing": false, "summary": "Zero-time lossless unpack or disassembly." },
                     { "kind": "seize", "ports": ["in", "out"], "time_advancing": false, "summary": "Zero-time ResourcePool acquisition." },
                     { "kind": "release", "ports": ["in", "out"], "time_advancing": false, "summary": "Zero-time ResourcePool release." },
+                    { "kind": "action", "ports": ["in", "out"], "time_advancing": true, "summary": "Applies compiled effects immediately or after an optional duration." },
+                    { "kind": "decision", "ports": ["in", "<branches>", "<default>"], "time_advancing": false, "summary": "Selects the first true branch or the default output." },
+                    { "kind": "signal", "ports": ["in", "out"], "time_advancing": false, "summary": "Publishes a signal with an optional correlation key, payload, and delivery delay." },
+                    { "kind": "await", "ports": ["in", "out", "exception?"], "time_advancing": false, "summary": "Waits for a matching signal or an optional timeout." },
                     { "kind": "takt_line", "ports": ["in", "out", "exception?"], "time_advancing": true, "summary": "Zero-polling pulsed takt assembly line with Stop-and-Fix or Push-Through carryover and optional PERT TaskGraph constraints." },
                     { "kind": "composite", "ports": ["<external_ports>"], "time_advancing": false, "summary": "Instantiates a reusable CompositeBlueprint." }
                 ],
@@ -448,8 +472,72 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                     obj.insert("viz_bundle_path".to_string(), Value::String(vp));
                 }
                 Ok(text_content(serialize_pretty(&out_val)?, false))
+            } else if args
+                .get("viz_bundle")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
+                let (report, bundle) =
+                    verify_requirements_with_viz(&model, &spec, &config, keyframe_interval);
+                let mut out = serde_json::to_value(report)
+                    .map_err(|e| (-32603, format!("Serialization failed: {e}")))?;
+                out["viz_bundle"] = serde_json::to_value(bundle)
+                    .map_err(|e| (-32603, format!("Serialization failed: {e}")))?;
+                Ok(text_content(serialize_pretty(&out)?, false))
             } else {
                 let report = verify_requirements(&model, &spec, &config);
+                Ok(text_content(serialize_pretty(&report)?, false))
+            }
+        }
+        "des_check_conformance" => {
+            let model = args.get("model").ok_or((-32602, "Missing model".into()))?;
+            let model: ModelIR = match serde_json::from_value(model.clone()) {
+                Ok(model) => model,
+                Err(error) => {
+                    return Ok(text_content(format!("Invalid ModelIR JSON: {error}"), true))
+                }
+            };
+            let root = args
+                .get("repo_root")
+                .and_then(Value::as_str)
+                .ok_or((-32602, "Missing repository root".into()))?;
+            let audits: Vec<des_ir::AgentAuditItem> = match args.get("agent_audits") {
+                Some(value) => match serde_json::from_value(value.clone()) {
+                    Ok(audits) => audits,
+                    Err(error) => {
+                        return Ok(text_content(
+                            format!("Invalid audit evidence: {error}"),
+                            true,
+                        ))
+                    }
+                },
+                None => Vec::new(),
+            };
+            let report = match check_codebase_conformance(&model, root, &audits) {
+                Ok(report) => report,
+                Err(error) => {
+                    return Ok(text_content(
+                        format!("Conformance check failed: {error}"),
+                        true,
+                    ))
+                }
+            };
+            if args
+                .get("include_viz")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
+                let viz = match conformance_viz_bundle(&model, &report) {
+                    Ok(viz) => viz,
+                    Err(error) => {
+                        return Ok(text_content(format!("Visualization failed: {error}"), true))
+                    }
+                };
+                Ok(text_content(
+                    serialize_pretty(&json!({"report": report, "viz_bundle": viz}))?,
+                    false,
+                ))
+            } else {
                 Ok(text_content(serialize_pretty(&report)?, false))
             }
         }
@@ -477,7 +565,41 @@ fn handle_tool_call(params: &Value) -> Result<Value, (i32, String)> {
                 .get("include_code_refs")
                 .and_then(Value::as_bool)
                 .unwrap_or(true);
-            let mermaid = render_mermaid_diagram(&model, verification.as_ref(), include_code_refs);
+            let view: DiagramView = match args
+                .get("view")
+                .cloned()
+                .map(serde_json::from_value)
+                .transpose()
+            {
+                Ok(view) => view.unwrap_or_default(),
+                Err(error) => {
+                    return Ok(text_content(format!("Invalid diagram view: {error}"), true))
+                }
+            };
+            let conformance: Option<ConformanceReport> = match args
+                .get("conformance")
+                .filter(|value| !value.is_null())
+                .cloned()
+                .map(serde_json::from_value)
+                .transpose()
+            {
+                Ok(report) => report,
+                Err(error) => {
+                    return Ok(text_content(
+                        format!("Invalid ConformanceReport JSON: {error}"),
+                        true,
+                    ))
+                }
+            };
+            let scope = args.get("scope_module").and_then(Value::as_str);
+            let mermaid = render_mermaid_view(
+                &model,
+                view,
+                scope,
+                verification.as_ref(),
+                conformance.as_ref(),
+                include_code_refs,
+            );
             let out = json!({
                 "model_name": model.name,
                 "mermaid": mermaid

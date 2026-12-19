@@ -234,6 +234,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Verify and continuously visualize ModelIR workflows against RequirementsSpec",
     )
     wf_sub = p_wf.add_subparsers(dest="workflow_command", required=True)
+    conformance = wf_sub.add_parser("conformance", help="Check model bindings against a repository")
+    conformance.add_argument("model", help="Path to ModelIR JSON file")
+    conformance.add_argument("--repo-root", required=True, help="Repository containing the code anchors")
+    conformance.add_argument("--audits", help="Optional JSON array of semantic and visual review evidence")
+    conformance.add_argument("--viz-out", help="Optional path for the VizBundle with conformance evidence")
+    conformance.set_defaults(func=_cmd_workflow_conformance)
     for wf_name, wf_help, wf_func in (
         ("check", "Validate, verify, and emit deterministic VizBundle/Mermaid outputs once", _cmd_workflow_check),
         ("watch", "Watch model/requirements files and continuously re-verify + refresh VizBundle/Mermaid", _cmd_workflow_watch),
@@ -248,6 +254,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         pw.add_argument("--mermaid-out", default=None, help="Optional path to atomically write Mermaid .mmd diagram")
         pw.add_argument("--keyframe-interval", type=int, default=100, help="VizBundle keyframe interval (default: 100)")
         pw.add_argument("--no-code-refs", action="store_true", help="Omit code_ref labels from Mermaid output")
+        pw.add_argument("--view", choices=("system", "module", "part", "dependency"), default="module")
+        pw.add_argument("--scope-module", help="Canonical module path for drill-down")
+        pw.add_argument("--conformance", help="ConformanceReport JSON to include in output")
         if wf_name == "watch":
             pw.add_argument("--interval-ms", type=int, default=500, help="Polling interval in ms (default: 500)")
         pw.set_defaults(func=wf_func)
@@ -275,6 +284,7 @@ def _call_mcp_tool(tool_name: str, arguments: dict[str, object]) -> dict[str, ob
         input=req + "\n",
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     if res.returncode != 0 or not res.stdout.strip():
@@ -282,8 +292,34 @@ def _call_mcp_tool(tool_name: str, arguments: dict[str, object]) -> dict[str, ob
     resp = json.loads(res.stdout.strip().splitlines()[-1])
     if "error" in resp:
         raise RuntimeError(f"des-mcp error: {resp['error']}")
-    text = resp["result"]["content"][0]["text"]
+    result = resp["result"]
+    text = result["content"][0]["text"]
+    if result.get("isError"):
+        raise RuntimeError(f"{tool_name}: {text}")
     return json.loads(text)
+
+
+def _cmd_workflow_conformance(args: argparse.Namespace) -> int:
+    model = Path(args.model).read_text(encoding="utf-8")
+    audits = Path(args.audits).read_text(encoding="utf-8") if args.audits else "[]"
+    repo_root = str(Path(args.repo_root).resolve())
+    try:
+        from des_framework import _native  # type: ignore[attr-defined]
+        native_check = _native.check_codebase_conformance_json
+    except (ImportError, AttributeError):
+        result = _call_mcp_tool("des_check_conformance", {
+            "model": json.loads(model),
+            "repo_root": repo_root,
+            "agent_audits": json.loads(audits),
+            "include_viz": bool(args.viz_out),
+        })
+    else:
+        result = json.loads(native_check(model, repo_root, audits, bool(args.viz_out)))
+    report = result["report"] if args.viz_out else result
+    if args.viz_out:
+        _atomic_write_text(Path(args.viz_out), json.dumps(result["viz_bundle"], indent=2))
+    print(json.dumps(report, indent=2))
+    return int(report["overall_status"] == "drift_detected")
 
 
 def _run_workflow_once(args: argparse.Namespace) -> int:
@@ -296,6 +332,11 @@ def _run_workflow_once(args: argparse.Namespace) -> int:
     viz_bundle: object | None = None
     mermaid_str: str | None = None
     include_code_refs = not getattr(args, "no_code_refs", False)
+    view = getattr(args, "view", "module")
+    scope_module = getattr(args, "scope_module", None)
+    conformance_path = getattr(args, "conformance", None)
+    conformance_json = Path(conformance_path).read_text(encoding="utf-8") if conformance_path else None
+    conformance = json.loads(conformance_json) if conformance_json else None
 
     try:
         from des_framework import _native  # type: ignore[attr-defined]
@@ -314,7 +355,7 @@ def _run_workflow_once(args: argparse.Namespace) -> int:
         viz_bundle = parsed.get("viz_bundle")
         if args.mermaid_out:
             mermaid_str = _native.render_mermaid_diagram_json(
-                model_str, json.dumps(report), include_code_refs
+                model_str, json.dumps(report), include_code_refs, view, scope_module, conformance_json
             )
     except Exception:
         mcp_args: dict[str, object] = {
@@ -326,9 +367,13 @@ def _run_workflow_once(args: argparse.Namespace) -> int:
         }
         if args.warmup_tick is not None:
             mcp_args["warmup_tick"] = args.warmup_tick
-        if args.viz_out:
+        if args.viz_out and conformance is None:
             mcp_args["viz_bundle_path"] = str(Path(args.viz_out).resolve())
+        elif args.viz_out:
+            mcp_args["viz_bundle"] = True
         report = _call_mcp_tool("des_verify_requirements", mcp_args)
+        if args.viz_out and conformance is not None:
+            viz_bundle = report.pop("viz_bundle", None)
         if args.mermaid_out:
             m_res = _call_mcp_tool(
                 "des_render_diagram",
@@ -336,11 +381,16 @@ def _run_workflow_once(args: argparse.Namespace) -> int:
                     "model": json.loads(model_str),
                     "verification": report,
                     "include_code_refs": include_code_refs,
+                    "view": view,
+                    "scope_module": scope_module,
+                    "conformance": conformance,
                 },
             )
             mermaid_str = str(m_res.get("mermaid", ""))
 
     if args.viz_out and viz_bundle is not None:
+        if conformance is not None:
+            viz_bundle["conformance"] = conformance
         _atomic_write_text(Path(args.viz_out), json.dumps(viz_bundle, indent=2))
     if args.mermaid_out and mermaid_str is not None:
         _atomic_write_text(Path(args.mermaid_out), mermaid_str)
@@ -373,12 +423,15 @@ def _cmd_workflow_watch(args: argparse.Namespace) -> int:
     model_path = Path(args.model)
     req_path = Path(args.requirements)
     interval_s = max(args.interval_ms, 100) / 1000.0
-    last_sig: tuple[float, float] | None = None
+    watched = [model_path, req_path]
+    if args.conformance:
+        watched.append(Path(args.conformance))
+    last_sig: tuple[int, ...] | None = None
     print(f"Watching {model_path} and {req_path} (Ctrl+C to stop)...")
     try:
         while True:
             try:
-                sig = (model_path.stat().st_mtime, req_path.stat().st_mtime)
+                sig = tuple(path.stat().st_mtime_ns for path in watched)
             except OSError:
                 sig = None
             if sig is not None and sig != last_sig:

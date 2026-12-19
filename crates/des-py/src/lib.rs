@@ -879,26 +879,65 @@ fn verify_requirements_with_viz_json(
 
 /// Deterministically renders a Mermaid `flowchart LR` diagram from `model_json` and optional `verification_json`.
 #[pyfunction]
-#[pyo3(signature = (model_json, verification_json=None, include_code_refs=true))]
+#[pyo3(signature = (model_json, verification_json=None, include_code_refs=true, view="module", scope_module=None, conformance_json=None))]
 fn render_mermaid_diagram_json(
     model_json: &str,
     verification_json: Option<&str>,
     include_code_refs: bool,
+    view: &str,
+    scope_module: Option<&str>,
+    conformance_json: Option<&str>,
 ) -> PyResult<String> {
     let model: des_ir::ModelIR = serde_json::from_str(model_json)
         .map_err(|e| PyValueError::new_err(format!("invalid ModelIR JSON: {e}")))?;
-    let verification: Option<des_ir::VerificationReport> = match verification_json {
-        Some(v) if !v.trim().is_empty() => Some(
-            serde_json::from_str(v)
-                .map_err(|e| PyValueError::new_err(format!("invalid VerificationReport JSON: {e}")))?,
-        ),
-        _ => None,
-    };
-    Ok(des_verify::render_mermaid_diagram(
+    let verification: Option<des_ir::VerificationReport> =
+        match verification_json {
+            Some(v) if !v.trim().is_empty() => Some(serde_json::from_str(v).map_err(|e| {
+                PyValueError::new_err(format!("invalid VerificationReport JSON: {e}"))
+            })?),
+            _ => None,
+        };
+    let view = serde_json::from_value(serde_json::Value::String(view.into()))
+        .map_err(|error| PyValueError::new_err(format!("invalid diagram view: {error}")))?;
+    let conformance: Option<des_ir::ConformanceReport> = conformance_json
+        .map(serde_json::from_str)
+        .transpose()
+        .map_err(|error| {
+            PyValueError::new_err(format!("invalid ConformanceReport JSON: {error}"))
+        })?;
+    Ok(des_verify::render_mermaid_view(
         &model,
+        view,
+        scope_module,
         verification.as_ref(),
+        conformance.as_ref(),
         include_code_refs,
     ))
+}
+
+/// Checks conformance and optionally includes the recorded topology.
+#[pyfunction]
+#[pyo3(signature = (model_json, repo_root, audits_json=None, include_viz=false))]
+fn check_codebase_conformance_json(
+    model_json: &str,
+    repo_root: &str,
+    audits_json: Option<&str>,
+    include_viz: bool,
+) -> PyResult<String> {
+    let model: des_ir::ModelIR = serde_json::from_str(model_json)
+        .map_err(|error| PyValueError::new_err(format!("invalid ModelIR JSON: {error}")))?;
+    let audits: Vec<des_ir::AgentAuditItem> = serde_json::from_str(audits_json.unwrap_or("[]"))
+        .map_err(|error| PyValueError::new_err(format!("invalid audit evidence: {error}")))?;
+    let report = des_verify::check_codebase_conformance(&model, repo_root, &audits)
+        .map_err(|error| PyValueError::new_err(error.to_string()))?;
+    let result = if include_viz {
+        let viz = des_verify::conformance_viz_bundle(&model, &report)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        serde_json::to_string_pretty(&serde_json::json!({"report": report, "viz_bundle": viz}))
+    } else {
+        serde_json::to_string_pretty(&report)
+    };
+    result.map_err(|error| PyValueError::new_err(error.to_string()))
 }
 
 /// Python native extension module `des_framework._native`.
@@ -911,6 +950,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(build_software_blueprint_json, m)?)?;
     m.add_function(wrap_pyfunction!(verify_requirements_with_viz_json, m)?)?;
     m.add_function(wrap_pyfunction!(render_mermaid_diagram_json, m)?)?;
+    m.add_function(wrap_pyfunction!(check_codebase_conformance_json, m)?)?;
     m.add_class::<PySimulation>()?;
     Ok(())
 }
