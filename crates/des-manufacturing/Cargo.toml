@@ -1,0 +1,18 @@
+[package]
+name = "des-manufacturing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Canonical composition-only Rust manufacturing blueprints (Workstation, Buffer, AssemblyStation, QualityGate, ShiftWorkforce, ParallelStation, TaktLine)"
+
+[lints]
+workspace = true
+
+[dependencies]
+des-ir = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+des-core = { workspace = true }
+des-validator = { workspace = true }
