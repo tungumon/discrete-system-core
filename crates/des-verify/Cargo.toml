@@ -14,3 +14,8 @@ des-ir = { workspace = true }
 des-validator = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+des-manufacturing = { path = "../des-manufacturing" }
+des-software = { path = "../des-software" }
+des-workflow = { path = "../des-workflow" }
